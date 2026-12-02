@@ -1,5 +1,5 @@
-const CACHE = 'clinic-v6';
-const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'clinic-v7';
+const FILES = ['./index.html', './icu.html', 'manifest.webmanifest', 'icu.webmanifest', 'icon.svg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
 });
@@ -18,10 +18,10 @@ self.addEventListener('fetch', (e) => {
       try {
         const res = await fetch(req);
         const c = await caches.open(CACHE);
-        c.put('./index.html', res.clone());
+        c.put('./' + (new URL(req.url).pathname.split('/').pop() || 'index.html'), res.clone());
         return res;
       } catch (err) {
-        return (await caches.match('./index.html')) || Response.error();
+        return (await caches.match('./' + (new URL(req.url).pathname.split('/').pop() || 'index.html'))) || (await caches.match('./index.html')) || Response.error();
       }
     })());
     return;

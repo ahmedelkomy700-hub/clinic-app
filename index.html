@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f8b8d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="apple-mobile-web-app-title" content="العيادة">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAByUlEQVR42u3cyRHCMBBFQaPSHWKlyIIlVkIgAS4uQBp9uhNwSXp4OTCH4/W+wTvNFiAOxIE4EAfiQByIA3EgDsQB4kAciANxIA7EgTgQB+JAHCAOxIE4EAfiQByIA3EgDsQBPW9Jz8t51qVPt4c7hzIqXl0c1c8mqY+mDH2Ex1HtPDL68LWCOBAH4kAciANxIA7EgTgQB4gDcSAOxIE4EAfiQByIA3GAOBAH4kAciANxIA7EQZyhk33CZpvMWuyw+UFNGbKbHIcyVtzPpgx9TItDGevura8VxIE4EAfiQByIA3EgDsSBOEAciANxIA7EgTgQB+JAHIgDxIE4EAfiQByIA3EgDsSBOEAciANxIA7EgTgQB+JAHIjjY8OmuP+hX+9tC1iDMtZ+rOhjxf1sYetRxhf1jFUVHL8f8GPwtYI4EAfiQByIA3EgDsSBOBAHiANxIA7EgTgQB+JAHIgDcYA4EAfiQByIA3EgDsSBOGqq9pf2jHkTOXeOOucRM4kk6rFS4VSSZtSkvXPMPZuw6UV9i2O+lDsH4kAciANxIA7EgThAHIgDcSAOxIE4EAfiQByIA8SBOBAH4kAciANxIA7EgTgQB4iDvV6zzj/BygebegAAAABJRU5ErkJggg==">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:sans-serif;background:#eef4f4;color:#1b2b2c;font-size:17px}
@@ -72,7 +73,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 (function () {
   'use strict';
   var CFG = window.CLINIC_CLOUD || { url: '', anonKey: '', passkeys: false };
-  var ENT = ['patients', 'visits', 'appts', 'vsched', 'drugs'];
+  var ENT = ['patients', 'visits', 'appts', 'vsched', 'drugs', 'dayrecs', 'tasks', 'voices'];
   var K_APP = 'clinic_v1', K_SNAP = 'clinic_snap_v1', K_OUT = 'clinic_outbox_v1',
       K_PULL = 'clinic_pull_v1', K_PIN = 'clinic_pin_v1', K_BIO = 'clinic_bio_v1',
       K_ROLE = 'clinic_role_v1', K_MEM = 'clinic_member_v1',
@@ -158,7 +159,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!d[table]) d[table] = [];
     var byId = {}; d[table].forEach(function (r, i) { byId[r.id] = i; });
     var changed = false;
+    var pendIds = {}; lsGet(K_OUT, []).forEach(function (o) { if (o.e === table) pendIds[o.id] = 1; });
     (rows || []).forEach(function (row) {
+      if (pendIds[row.id]) return; /* our own newer edit is still waiting to upload: do not overwrite it with an older server copy */
       var i = byId[row.id];
       if (row.deleted) { if (i !== undefined) { d[table].splice(i, 1); changed = true; } return; }
       if (i === undefined) { d[table].push(row.data); changed = true; }
@@ -270,7 +273,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!ops.length) return;
     flushing = true;
     var cid = member ? member.clinic_id : null, uid = session.user.id;
-    var byEnt = {};
+    var byEnt = {}, again = false;
     try {
       for (var i = 0; i < ops.length; i++) {
         var o = ops[i];
@@ -295,14 +298,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         var ru = await sb.from(tbl(keys[j])).upsert(byEnt[keys[j]], { onConflict: 'id' });
         if (ru.error) throw ru.error;
       }
-      lsSet(K_OUT, []);
-      lsSet(K_SNAP, currentSnap());
+      /* keep edits that arrived while this flush was running (they were not uploaded yet) */
+      var sentSet = {}; ops.forEach(function (o) { sentSet[JSON.stringify(o)] = 1; });
+      var rest = lsGet(K_OUT, []).filter(function (o) { return !sentSet[JSON.stringify(o)]; });
+      lsSet(K_OUT, rest);
+      if (!rest.length) lsSet(K_SNAP, currentSnap());
+      again = rest.length > 0;
       setStatus('متزامن');
     } catch (err) {
       warn('flush', err && err.message);
       setStatus('مش متزامن - هيحاول تاني');
     }
     flushing = false;
+    if (again) setTimeout(flush, 50);
   }
 
   function setStatus(t) {
@@ -340,7 +348,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var r = member && member.role;
     if (!r) r = lsGet(K_ROLE, 'doctor');
     window.__role = r;
-    if (r === 'doctor') return;
+    if (r === 'doctor') {
+      if (member && member.can_see_money === false) {
+        var bb = document.querySelectorAll('#app button');
+        for (var k = 0; k < bb.length; k++) { if ((bb[k].textContent || '').indexOf('الحسابات') >= 0) bb[k].style.display = 'none'; }
+      }
+      return;
+    }
     var btns = document.querySelectorAll('#app button');
     for (var i = 0; i < btns.length; i++) {
       var t = (btns[i].textContent || '').trim();
@@ -352,16 +366,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   /* ---------- photos ---------- */
-  async function loadThumbs() {
-    var ids = Object.keys(photos).filter(function (id) { return !thumbs[id]; }).slice(0, 60);
-    for (var i = 0; i < ids.length; i++) {
-      var p = photos[ids[i]];
-      try {
-        var d = await sb.storage.from('clinic-photos').download(p.thumb_path || p.path);
-        if (!d.error && d.data) thumbs[ids[i]] = URL.createObjectURL(d.data);
-      } catch (e) {}
-    }
-    if (ids.length) refreshUI();
+  var thumbBusy = {};
+  async function loadThumbs() { /* thumbnails load lazily when shown */ }
+  async function ensureThumb(id) {
+    var p = photos[id];
+    if (!p || thumbs[id] || thumbBusy[id]) return;
+    thumbBusy[id] = 1;
+    try {
+      var d = await sb.storage.from('clinic-photos').download(p.thumb_path || p.path);
+      if (!d.error && d.data) {
+        thumbs[id] = URL.createObjectURL(d.data);
+        var imgs = document.querySelectorAll('img[data-id="' + id + '"]');
+        for (var i = 0; i < imgs.length; i++) imgs[i].src = thumbs[id];
+      }
+    } catch (e) {}
+    delete thumbBusy[id];
   }
 
   function pickPhoto(fromCamera) {
@@ -500,7 +519,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   window.Android = {
     camera: function () { pickPhoto(true); },
     gallery: function () { pickPhoto(false); },
-    thumb: function (id) { return thumbs[id] || ''; },
+    thumb: function (id) { if (!thumbs[id]) ensureThumb(id); return thumbs[id] || ''; },
+    photosFor: function (vid) { return Object.keys(photos).filter(function (k) { return photos[k].visit_id === vid; }).sort(); },
+    photosWithPrefix: function (pre) { return Object.keys(photos).filter(function (k) { return String(photos[k].visit_id).indexOf(pre) === 0; }); },
+    me: function () { return (session && session.user && session.user.email) || ''; },
+    uploadVoice: async function (id, blob, ext, type) {
+      if (!session || !member || member.role !== 'doctor') throw new Error('auth');
+      var path = member.clinic_id + '/voice/' + id + '.' + ext;
+      var r = await sb.storage.from('clinic-photos').upload(path, blob, { contentType: (type || 'audio/mp4').split(';')[0], upsert: true });
+      if (r.error) throw r.error;
+      return path;
+    },
+    voiceUrl: async function (path) {
+      try { var r = await sb.storage.from('clinic-photos').createSignedUrl(path, 600); return r.error ? '' : r.data.signedUrl; } catch (e) { return ''; }
+    },
+    delFile: async function (path) { try { await sb.storage.from('clinic-photos').remove([path]); } catch (e) {} },
     view: async function (id) {
       var p = photos[id]; if (!p) return;
       var r = await sb.storage.from('clinic-photos').createSignedUrl(p.path, 120);
@@ -508,6 +541,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     },
     del: async function (id) {
       var p = photos[id]; if (!p) return;
+      delete photos[id];
       try {
         await sb.from('photos').update({ deleted: true, updated_at: new Date().toISOString() }).eq('id', id);
         await sb.storage.from('clinic-photos').remove([p.path, p.thumb_path].filter(Boolean));
@@ -647,7 +681,6 @@ function lkSubmit(){
   if(pinMode==='confirm'){
     if(pinBuf!==pinFirst){pinBuf='';pinMode='new';lkRender();$('lk_t').textContent='أنشئ رقم سري للتطبيق';$('lk_m').textContent='الرقمان غير متطابقين، حاول مرة أخرى';return}
     if(Android.setPin(pinBuf)){pinOk=true;lkOpen();
-      if(Android.bioAvailable()){setTimeout(function(){if(confirm('تحب تفتح التطبيق بالبصمة كمان؟ البصمة تفتح التطبيق من غير ما تكتب الرقم، والرقم السري يفضل شغال.'))Android.bioEnroll()},350)}
     }
     return}
   var r=Android.checkPin(pinBuf);pinBuf='';lkRender();
@@ -716,11 +749,11 @@ function goBack(){
   stack.pop();stack[stack.length-1]();return true;
 }
 function setT(t,back){$('ttl').textContent=t;$('bk').style.display=back?'':'none';window.scrollTo(0,0)}
-function R(h){if(locked)return;$('app').innerHTML=h}
+function R(h){if(locked)return;try{dayFlush()}catch(e){}$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.dayrecs=d.dayrecs||[];d.tasks=d.tasks||[];d.voices=d.voices||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.drugs)d.drugs=DEFDRUGS.map(function(x,i){return{id:'d'+i,name:x[0],basis:x[1],lo:x[2],hi:x[3],times:x[4],mg:x[5],ml:x[6],maxDose:'',fav:false,note:x[7]}});
   return d;
@@ -957,7 +990,7 @@ function home(){
   var t=today();
   var ta=db.appts.filter(function(a){return a.date===t}).sort(function(a,b){return a.time<b.time?-1:1});
   var wait=ta.filter(function(a){return a.status==='محجوز'}).length;
-  var h='<div class="grid"><div class="card"><div class="stat">'+db.patients.length+'</div><div class="muted" style="text-align:center">مريض</div></div>'+
+  var h=bioBanner()+'<div class="grid"><div class="card"><div class="stat">'+db.patients.length+'</div><div class="muted" style="text-align:center">مريض</div></div>'+
    '<div class="card"><div class="stat">'+wait+'</div><div class="muted" style="text-align:center">متبقي اليوم</div></div></div>'+
    '<button class="b big" onclick="go(patients)">ملفات الأطفال</button>'+
    '<button class="b big" onclick="go(function(){apptForm()})">حجز موعد جديد</button>'+
@@ -1038,6 +1071,9 @@ function delPatient(id){
   db.patients=db.patients.filter(function(p){return p.id!==id});
   db.visits.filter(function(v){return v.pid===id}).forEach(function(v){(v.photos||[]).forEach(function(i){Android.del(i)})});db.visits=db.visits.filter(function(v){return v.pid!==id});
   db.appts=db.appts.filter(function(v){return v.pid!==id});
+  Android.photosWithPrefix('h:'+id).concat(Android.photosWithPrefix('d:'+id+':')).forEach(function(i){Android.del(i)});
+  db.voices.filter(function(v){return v.pid===id}).forEach(function(v){Android.delFile(v.path)});
+  db.voices=db.voices.filter(function(v){return v.pid!==id});db.dayrecs=db.dayrecs.filter(function(v){return v.pid!==id});db.tasks=db.tasks.filter(function(v){return v.pid!==id});
   save();stack=[home];go(patients);
 }
 function patient(id){
@@ -1045,7 +1081,7 @@ function patient(id){
   setT(p.name,true);
   var vs=db.visits.filter(function(v){return v.pid===id}).sort(function(a,b){return a.date<b.date?1:-1});
   var as=db.appts.filter(function(a){return a.pid===id&&a.status==='محجوز'}).sort(function(a,b){return a.date<b.date?-1:1});
-  var h='<div class="card"><div class="row"><b>'+esc(p.name)+'</b>'+(p.sex?'<span class="tag">'+esc(p.sex)+'</span>':'')+'</div>'+
+  var h=patientTop(id)+'<div class="card"><div class="row"><b>'+esc(p.name)+'</b>'+(p.sex?'<span class="tag">'+esc(p.sex)+'</span>':'')+'</div>'+
    '<div>العمر: '+esc(ageOf(p)||'غير محدد')+'</div>'+
    (p.guardian?'<div>ولي الأمر: '+esc(p.guardian)+'</div>':'')+
    (p.phone?'<div>تليفون: <a href="tel:'+esc(p.phone)+'">'+esc(p.phone)+'</a></div>':'')+
@@ -1058,12 +1094,13 @@ function patient(id){
    '<button class="b s" onclick="go(function(){patientForm(\''+id+'\')})">تعديل البيانات</button></div>'+
    '<button class="b big" onclick="newVisit(\''+id+'\')">+ كشف جديد</button>'+
    '<button class="b big s" onclick="go(function(){apptForm(null,\''+id+'\')})">حجز موعد</button>';
+  h+=patientHist(id);
   h+=patientExtras(id);
   if(as.length){h+='<h3>مواعيد قادمة</h3>';as.forEach(function(a){h+=apptCard(a)})}
   h+='<h3>الزيارات ('+vs.length+')</h3>';
   vs.forEach(function(v){h+='<div class="card" onclick="go(function(){visitView(\''+v.id+'\')})"><div class="row"><b>'+fdate(v.date)+'</b><span class="muted">'+(v.weight?esc(v.weight)+' كجم':'')+'</span></div><div>'+esc((v.photos&&v.photos.length?'📷 ':'')+(v.diagnosis||v.complaint)||(v.syms||[]).join('، '))+'</div></div>'});
   if(!vs.length)h+='<div class="card muted">لا توجد زيارات مسجلة</div>';
-  R(h);
+  R(h);patientInit(id);
 }
 
 /* VISITS */
@@ -1073,7 +1110,10 @@ function chk(n,l,sel){sel=sel||[];return l.map(function(x,i){return '<label styl
 function picked(n,l){var r=[];document.querySelectorAll('.ck_'+n).forEach(function(c){if(c.checked)r.push(l[+c.value])});return r}
 var curPh=[];
 function thumbs(ids,del){return ids.map(function(id){return '<div style="position:relative;display:inline-block;margin:4px"><img data-id="'+id+'" src="'+(window.Android&&Android.thumb?Android.thumb(id):'')+'" onclick="Android.view(\''+id+'\')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bcd;background:#dde">'+(del?'<button class="b d" style="position:absolute;top:2px;left:2px;padding:0 8px;font-size:18px" onclick="rmPhoto(\''+id+'\')">×</button>':'')+'</div>'}).join('')}
-function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div class="muted">لا توجد صور</div>'}
+function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div class="muted">لا توجد صور</div>';
+  var none='<div class="muted">لا توجد صور</div>',a=$('ph_day'),b=$('ph_h');
+  if(a&&dayCur)a.innerHTML=thumbs(Android.photosFor('d:'+dayCur.pid+':'+dayCur.d),true)||none;
+  if(b&&dayCur)b.innerHTML=thumbs(Android.photosFor('h:'+dayCur.pid),true)||none}
 window.onPhoto=function(id){curPh.push(id);phBox()};
 window.photoErr=function(m){if(m)alert(m)};
 function rmPhoto(id){if(!confirm('حذف الصورة؟'))return;curPh=curPh.filter(function(x){return x!==id});Android.del(id);phBox()}
@@ -1194,6 +1234,202 @@ function doImport(){
    if(!confirm('استبدال كل البيانات الحالية بالنسخة؟'))return;
    db=mig(d);save();stack=[home];home();alert('تم الاسترجاع')}catch(e){alert('النص غير صالح')}
 }
+/* ===== الملف اليومي / المهام / صور التاريخ / الصوت ===== */
+var dayDirty=false,dayD='',dayCur=null,dayT=null,rec=null,vPend=null;
+function dkey(pid,d){return pid+'_'+d}
+function DR(pid,d){return db.dayrecs.find(function(r){return r.id===dkey(pid,d)})}
+function weekStart(s){var k=(pdate(s).getDay()+1)%7;return addDays(s,-k)}
+function sq(s){return String(s).replace(/'/g,'')}
+function whoShort(e){return e?String(e).split('@')[0]:''}
+function hhmm(t){var d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())}
+function fsecs(n){n=Math.round(+n||0);return Math.floor(n/60)+':'+p2(n%60)}
+function dayHas(pid,d){
+  var r=DR(pid,d);if(r&&(r.labs||r.gas||r.upd))return true;
+  if(db.voices.some(function(v){return v.pid===pid&&v.date===d}))return true;
+  return Android.photosFor('d:'+pid+':'+d).length>0;
+}
+function dayFlush(){
+  if(!dayCur||!$('dy_l')||!dayDirty)return;
+  dayDirty=false;
+  var pid=dayCur.pid,d=dayCur.d,o={labs:$('dy_l').value,gas:$('dy_g').value,upd:$('dy_u').value};
+  var r=DR(pid,d);
+  if(!r){if(!o.labs&&!o.gas&&!o.upd)return;r={id:dkey(pid,d),pid:pid,date:d};db.dayrecs.push(r)}
+  else if((r.labs||'')===o.labs&&(r.gas||'')===o.gas&&(r.upd||'')===o.upd)return;
+  r.labs=o.labs;r.gas=o.gas;r.upd=o.upd;r.by=Android.me();r.at=Date.now();
+  save();var s=$('dy_s');if(s)s.textContent='تم الحفظ ✓';
+}
+function dayEdit(){dayDirty=true;var s=$('dy_s');if(s)s.textContent='...';clearTimeout(dayT);dayT=setTimeout(dayFlush,1000)}
+function daySecHtml(){
+  var pid=dayCur.pid,d=dayCur.d,ws=weekStart(d),q=sq(pid);
+  var h='<div class="card"><b>📅 أيام الأسبوع</b><div class="row" style="gap:6px;margin:8px 0"><button class="b s" style="padding:8px 10px;font-size:14px" onclick="daySel(\''+q+'\',\''+addDays(d,-7)+'\')">› الأسبوع اللي فات</button><button class="b s" style="padding:8px 10px;font-size:14px" onclick="daySel(\''+q+'\',\''+addDays(d,7)+'\')">الأسبوع الجاي ‹</button></div>';
+  h+='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px">';
+  for(var i=0;i<7;i++){
+    var x=addDays(ws,i),sel=x===d,has=dayHas(pid,x);
+    h+='<button onclick="daySel(\''+q+'\',\''+x+'\')" style="border:0;border-radius:10px;padding:8px 0;font-size:12px;line-height:1.4;background:'+(sel?'#0f8b8d':(x===today()?'#cfe7e7':'#eef4f4'))+';color:'+(sel?'#fff':'#1b2b2c')+'">'+DAYS[pdate(x).getDay()]+'<br><b style="font-size:16px">'+(+x.slice(8))+'</b><br>'+(has?'●':'&nbsp;')+'</button>';
+  }
+  h+='</div><input type="date" value="'+d+'" style="margin-bottom:0" onchange="if(this.value)daySel(\''+q+'\',this.value)"></div>';
+  var r=DR(pid,d)||{};
+  h+='<div class="card"><b>'+fdate(d)+'</b> <span class="muted" id="dy_s"></span>'+
+   '<label>تحاليل</label><textarea id="dy_l" oninput="dayEdit()" onblur="dayFlush()">'+esc(r.labs)+'</textarea>'+
+   '<label>غازات الدم</label><textarea id="dy_g" oninput="dayEdit()" onblur="dayFlush()">'+esc(r.gas)+'</textarea>'+
+   '<label>تحديثات</label><textarea id="dy_u" oninput="dayEdit()" onblur="dayFlush()">'+esc(r.upd)+'</textarea>'+
+   (r.by?'<div class="muted">آخر تعديل: '+esc(whoShort(r.by))+'</div>':'')+'</div>';
+  h+='<div class="card"><b>🎙 تسجيلات صوتية</b><div id="vbox"></div><div id="vctl"></div></div>';
+  h+='<div class="card"><b>📷 صور اليوم (تحاليل، أشعة...)</b><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'d\');Android.camera()">📷 تصوير</button><button class="b s" style="flex:1" onclick="phTarget(\'d\');Android.gallery()">🖼 من المعرض</button></div><div id="ph_day"></div></div>';
+  return h;
+}
+function phTarget(k){if(!dayCur)return;window.curPhPatientId=dayCur.pid;window.curPhVisitId=(k==='h'?'h:'+dayCur.pid:'d:'+dayCur.pid+':'+dayCur.d)}
+function daySel(pid,d){
+  dayFlush();
+  dayD=d||today();dayCur={pid:pid,d:dayD};
+  var e=$('daysec');if(!e)return;
+  e.innerHTML=daySecHtml();phBox();vRender();
+}
+/* ---- check list / to-do (on the patient screen) ---- */
+var ckKind='check';
+function openTasks(pid,k){return db.tasks.filter(function(t){return t.pid===pid&&t.kind===k&&!t.done}).length}
+function chkRender(){
+  var e=$('chk');if(!e||!dayCur)return;
+  var pid=dayCur.pid,q=sq(pid),kind=ckKind;
+  var all=db.tasks.filter(function(t){return t.pid===pid&&t.kind===kind}).sort(function(a,b){return a.c-b.c});
+  var nd=all.filter(function(t){return t.done}).length;
+  var h='<div class="card"><div class="row" style="gap:6px;margin-bottom:8px"><button class="b'+(kind==='check'?'':' s')+'" style="flex:1" onclick="ckKind=\'check\';chkRender()">☑ التشيك ليست ('+openTasks(pid,'check')+')</button><button class="b'+(kind==='todo'?'':' s')+'" style="flex:1" onclick="ckKind=\'todo\';chkRender()">📝 المهام ('+openTasks(pid,'todo')+')</button></div>';
+  h+='<div class="row" style="gap:6px;margin-bottom:8px"><input id="tk_n" placeholder="'+(kind==='todo'?'مهمة جديدة':'بند جديد')+'" onkeydown="if(event.key===\'Enter\')taskAdd()" style="margin:0;flex:1"><button class="b" style="flex:none" onclick="taskAdd()">+ إضافة</button></div>';
+  all.forEach(function(t){
+    h+='<div style="display:flex;align-items:center;gap:10px;padding:8px;margin-bottom:6px;border-radius:10px;background:'+(t.done?'#d5f0d9':'#f4f7f7')+'">'+
+     '<button onclick="taskTick(\''+t.id+'\','+(t.done?'false':'true')+')" aria-label="'+(t.done?'تم':'لسه')+'" style="flex:none;width:40px;height:40px;border-radius:10px;border:2px solid '+(t.done?'#1d6b2c':'#8aa')+';background:'+(t.done?'#1d6b2c':'#fff')+';color:#fff;font-size:26px;line-height:1;padding:0">'+(t.done?'✓':'')+'</button>'+
+     '<div style="flex:1;font-size:18px;'+(t.done?'text-decoration:line-through;color:#4a6;':'')+'">'+esc(t.text)+(t.done?'<div class="muted" style="text-decoration:none;font-size:12px">تم '+hhmm(t.doneAt)+' - '+fdate(dstr(new Date(t.doneAt)))+(t.doneBy?' - '+esc(whoShort(t.doneBy)):'')+'</div>':'')+'</div>'+
+     '<button class="b s" style="flex:none;padding:6px 10px" onclick="taskDel(\''+t.id+'\')">🗑</button></div>';
+  });
+  if(!all.length)h+='<div class="muted">لا توجد بنود</div>';
+  else h+='<div class="muted" style="margin-top:4px">'+nd+' من '+all.length+' تم</div>';
+  e.innerHTML=h+'</div>';
+}
+function taskAdd(){
+  var n=$('tk_n').value.trim();if(!n||!dayCur)return;
+  db.tasks.push({id:uid(),pid:dayCur.pid,kind:ckKind,text:n,done:false,c:Date.now(),by:Android.me()});
+  save();chkRender();setTimeout(function(){var e=$('tk_n');if(e)e.focus()},50);
+}
+function taskTick(id,on){
+  var t=db.tasks.find(function(x){return x.id===id});if(!t)return;
+  t.done=!!on;if(on){t.doneAt=Date.now();t.doneBy=Android.me()}else{delete t.doneAt;delete t.doneBy}
+  save();chkRender();
+}
+function taskDel(id){if(!confirm('حذف البند؟'))return;db.tasks=db.tasks.filter(function(x){return x.id!==id});save();chkRender()}
+function patientTop(id){return isSecUI()?'':'<div id="chk"></div><div id="daysec"></div>'}
+function patientInit(id){
+  if(isSecUI())return;
+  var d=(dayCur&&dayCur.pid===id&&dayD)?dayD:today();
+  dayD=d;dayCur={pid:id,d:d};
+  chkRender();$('daysec').innerHTML=daySecHtml();phBox();vRender();
+}
+function patientHist(id){
+  if(isSecUI())return '';
+  return '<div class="card"><b>🖼 صور التاريخ المرضي</b><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'h\');Android.camera()">📷 تصوير</button><button class="b s" style="flex:1" onclick="phTarget(\'h\');Android.gallery()">🖼 من المعرض</button></div><div id="ph_h"></div></div>';
+}
+/* ---- voice ---- */
+function vRender(){
+  var b=$('vbox');if(!b||!dayCur)return;
+  var l=db.voices.filter(function(v){return v.pid===dayCur.pid&&v.date===dayCur.d}).sort(function(a,c){return a.t-c.t}),h='';
+  l.forEach(function(v){
+    h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>🎙 '+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(whoShort(v.by)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">▶ تشغيل</button> <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">🗑</button></span></div><div id="vp_'+v.id+'"></div></div>';
+  });
+  if(!l.length)h='<div class="muted" style="margin:6px 0">لا توجد تسجيلات</div>';
+  if(vPend&&vPend.pid===dayCur.pid&&vPend.d===dayCur.d)h+='<div class="card" style="background:#fff4d6"><div>التسجيل متسجل على الموبايل لكن ماترفعش (النت؟)</div><button class="b" onclick="vRetry()">حاول الرفع تاني</button></div>';
+  b.innerHTML=h;vCtl();
+}
+function vCtl(){
+  var c=$('vctl');if(!c)return;
+  if(rec){c.innerHTML='<div style="text-align:center;margin:8px 0;color:#c0392b;font-size:20px" id="vtm">● '+fsecs((Date.now()-rec.t0)/1000)+'</div><button class="b big d" onclick="vStop()">⏹ إيقاف وحفظ</button><button class="b big s" onclick="vCancel()">إلغاء</button>';return}
+  c.innerHTML='<button class="b big" onclick="vStart()">🎙 تسجيل جديد (حتى '+VMAX+' ثانية)</button>'+
+   '<label class="muted" style="margin:0"><span style="text-decoration:underline">أو اختيار ملف صوتي من الموبايل</span><input type="file" accept="audio/*" style="display:none" onchange="vFile(this)"></label>';
+}
+var VMAX=90;
+function vCanRec(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
+var vSkip={};
+function vMake(st){
+  var c=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+  for(var i=0;i<c.length;i++){
+    if(vSkip[c[i]])continue;
+    try{if(window.MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(c[i]))continue;return{mr:new MediaRecorder(st,{mimeType:c[i],audioBitsPerSecond:24000}),mt:c[i]}}catch(e){}
+  }
+  try{return{mr:new MediaRecorder(st,{audioBitsPerSecond:24000}),mt:''}}catch(e){}
+  try{return{mr:new MediaRecorder(st),mt:''}}catch(e){}
+  return null;
+}
+async function vStart(){
+  if(rec||!dayCur)return;
+  if(!vCanRec()){alert('التسجيل المباشر مش متاح على المتصفح ده. اضغط "اختيار ملف صوتي" وسجل من تطبيق التسجيل في الموبايل.');return}
+  var st;
+  try{st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})}
+  catch(e){alert('مش قادر أستخدم الميكروفون. اسمح للميكروفون من إعدادات المتصفح (أو إعدادات الموقع)، أو اختار ملف صوتي.');return}
+  var cx={pid:dayCur.pid,d:dayCur.d},chunks=[],mk=null;
+  for(var n=0;n<6;n++){
+    mk=vMake(st);if(!mk)break;
+    chunks=[];
+    (function(m){
+      m.mr.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+      m.mr.onstop=function(){
+        clearInterval(rec&&rec.timer);var r=rec,cancel=r&&r.cancel;rec=null;
+        st.getTracks().forEach(function(t){t.stop()});
+        var secs=r?(Date.now()-r.t0)/1000:0;
+        if($('vctl'))vCtl();
+        if(cancel)return;
+        var type=(m.mr.mimeType||m.mt||'audio/mp4').split(';')[0],bl=new Blob(chunks,{type:type});
+        if(bl.size<800){if(m.mt)vSkip[m.mt]=1;if(secs>1.5)alert('التسجيل طلع فاضي. جرب تسجل تاني.');return}
+        vSave(bl,secs,cx.pid,cx.d);
+      };
+    })(mk);
+    try{mk.mr.start();break}catch(e){vSkip[mk.mt||'x']=1;mk=null}
+  }
+  if(!mk){st.getTracks().forEach(function(t){t.stop()});alert('التسجيل مش شغال على الجهاز ده. اختار ملف صوتي.');return}
+  rec={mr:mk.mr,t0:Date.now(),timer:setInterval(function(){
+    var s=(Date.now()-rec.t0)/1000,e=$('vtm');if(e)e.textContent='● '+fsecs(s);
+    if(s>=VMAX)vStop();
+  },500)};
+  vCtl();
+}
+function vStop(){if(rec&&rec.mr.state!=='inactive')rec.mr.stop()}
+function vCancel(){if(rec){rec.cancel=true;if(rec.mr.state!=='inactive')rec.mr.stop()}}
+function vFile(inp){
+  var f=inp.files&&inp.files[0];inp.value='';if(!f||!dayCur)return;
+  if(f.size>4800000){alert('الملف كبير (أكتر من ٤.٨ ميجا). سجل تسجيل أقصر.');return}
+  var cx=dayCur,u=URL.createObjectURL(f),a=new Audio();
+  var done=false;function go2(s){if(done)return;done=true;URL.revokeObjectURL(u);vSave(f,s,cx.pid,cx.d)}
+  a.preload='metadata';a.onloadedmetadata=function(){go2(isFinite(a.duration)?a.duration:0)};a.onerror=function(){go2(0)};setTimeout(function(){go2(0)},2500);a.src=u;
+}
+async function vSave(blob,secs,pid,d){
+  if(blob.size<800)return;
+  var id='v'+uid(),type=blob.type||'audio/mp4';
+  var ext=/mp4|aac|m4a/.test(type)?'m4a':/ogg/.test(type)?'ogg':/webm/.test(type)?'webm':/mpeg|mp3/.test(type)?'mp3':'m4a';
+  try{
+    var path=await Android.uploadVoice(id,blob,ext,type);
+    vPend=null;
+    db.voices.push({id:id,pid:pid,date:d,path:path,mime:type,secs:Math.round(secs),bytes:blob.size,t:Date.now(),by:Android.me()});
+    save();
+  }catch(e){vPend={blob:blob,secs:secs,pid:pid,d:d};alert('مش قدرت أرفع التسجيل. اتأكد من النت واضغط "حاول الرفع تاني".')}
+  if(dayCur&&$('vbox'))vRender();
+}
+function vRetry(){if(vPend)vSave(vPend.blob,vPend.secs,vPend.pid,vPend.d)}
+async function vPlay(id){
+  var v=db.voices.find(function(x){return x.id===id}),box=$('vp_'+id);if(!v||!box)return;
+  box.innerHTML='<div class="muted">جاري التحميل...</div>';
+  var u=await Android.voiceUrl(v.path);
+  if(!u){box.innerHTML='<div class="muted">مش قادر أحمّل التسجيل</div>';return}
+  box.innerHTML='<audio controls playsinline preload="auto" src="'+u+'" style="width:100%;margin-top:6px"></audio><div class="muted"><a href="'+u+'" target="_blank">لو مش بيشتغل افتحه هنا</a></div>';
+}
+function vDel(id){
+  if(!confirm('حذف التسجيل؟'))return;
+  var v=db.voices.find(function(x){return x.id===id});if(!v)return;
+  Android.delFile(v.path);db.voices=db.voices.filter(function(x){return x.id!==id});save();vRender();
+}
+function bioBanner(){
+  try{
+    if(isSecUI()||!Android.bioAvailable()||Android.bioOn()||!Android.hasPin()||localStorage.getItem('clinic_bio_skip'))return '';
+    return '<div class="card" style="background:#fff4d6"><b>فتح أسرع بالبصمة / Face ID</b><div class="row" style="gap:8px;margin-top:8px"><button class="b" style="flex:1" onclick="Android.bioEnroll().then(function(){home()})">تفعيل</button><button class="b s" style="flex:1" onclick="localStorage.setItem(\'clinic_bio_skip\',\'1\');home()">مش دلوقتي</button></div></div>';
+  }catch(e){return ''}
+}
+
 stack=[home];home();
 lkShow('');
 </script>
