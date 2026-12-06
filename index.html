@@ -805,7 +805,8 @@ function vaccHome(){
 function vcard(r,late){
   var items=(late?r.s.over:r.s.due).slice(0,4).map(function(x){return esc(x.v.name)+' ('+x.d+')'}).join('<br>');
   var more=(late?r.s.over:r.s.due).length-4;
-  return '<div class="card" onclick="go(function(){vaccPatient(\''+r.p.id+'\')})"><div class="row"><b>'+esc(r.p.name)+'</b><span class="tag'+(late?' cancel':'')+'">'+(late?r.s.over.length+' متأخر':r.s.due.length+' مستحق')+'</span></div><div class="muted">'+items+(more>0?'<br>و'+more+' أخرى':'')+'</div></div>';
+  var wab=(late&&r.s.over.length&&waNum(r.p.phone))?'<button class="b s" style="margin-top:8px" onclick="event.stopPropagation();waVacc(\''+r.p.id+'\',\''+r.s.over[0].v.id+'\')">💬 تذكير واتساب</button>':'';
+  return '<div class="card" onclick="go(function(){vaccPatient(\''+r.p.id+'\')})"><div class="row"><b>'+esc(r.p.name)+'</b><span class="tag'+(late?' cancel':'')+'">'+(late?r.s.over.length+' متأخر':r.s.due.length+' مستحق')+'</span></div><div class="muted">'+items+(more>0?'<br>و'+more+' أخرى':'')+'</div>'+wab+'</div>';
 }
 function vaccPatient(pid){
   var p=P(pid);if(!p){goBack();return}
@@ -821,7 +822,8 @@ function vaccPatient(pid){
     var st=given?'<span class="tag done">تم '+given+'</span>':(d<t?'<span class="tag cancel">متأخر</span>':(d<=addDays(t,14)?'<span class="tag">قريب</span>':'<span class="tag">قادم</span>'));
     h+='<div class="card"><div class="row"><b>'+esc(v.name)+'</b>'+st+'</div><div class="muted">الموعد: '+d+' (عمر '+v.m+' شهر)</div>'+
      '<div class="row" style="margin-top:6px;gap:6px"><input type="date" value="'+(given||'')+'" max="'+t+'" style="margin:0" onchange="setVg(\''+pid+'\',\''+v.id+'\',this.value)">'+
-     (given?'<button class="b s" onclick="setVg(\''+pid+'\',\''+v.id+'\',\'\')">إلغاء</button>':'<button class="b" onclick="setVg(\''+pid+'\',\''+v.id+'\',today())">تم اليوم</button>')+'</div></div>';
+     (given?'<button class="b s" onclick="setVg(\''+pid+'\',\''+v.id+'\',\'\')">إلغاء</button>':'<button class="b" onclick="setVg(\''+pid+'\',\''+v.id+'\',today())">تم اليوم</button>')+'</div>'+
+     ((!given&&d<t&&waNum(p.phone))?'<button class="b s" style="margin-top:6px" onclick="waVacc(\''+pid+'\',\''+v.id+'\')">💬 تذكير واتساب بالتطعيم</button>':'')+'</div>';
   });
   R(h);
 }
@@ -1092,7 +1094,7 @@ function home(){
    '<button class="b big" onclick="go(patients)">ملفات الأطفال</button>'+
    '<button class="b big" onclick="go(function(){apptForm()})">حجز موعد جديد</button>'+
    '<button class="b big s" onclick="go(function(){appts(today())})">كل المواعيد</button>'+
-   '<div class="grid"><button class="b s" onclick="go(vaccHome)">💉 التطعيمات'+vaccLateCount()+'</button><button class="b s" onclick="go(function(){fees()})">💰 الحسابات</button></div><button class="b big s" style="margin-top:8px" onclick="doseW=\'\';go(function(){doses()})">💊 حاسبة الجرعات</button>'+
+   '<div class="grid"><button class="b s" onclick="go(vaccHome)">💉 التطعيمات'+vaccLateCount()+'</button><button class="b s" onclick="go(function(){fees()})">💰 الحسابات</button></div><button class="b big s" style="margin-top:8px" onclick="doseW=\'\';go(function(){doses()})">💊 حاسبة الجرعات</button>'+(isSecUI()?'':'<button class="b big s" onclick="go(report)">📊 تقرير الشهر</button>')+
    '<h3>مواعيد اليوم - '+fdate(t)+'</h3>';
   if(!ta.length)h+='<div class="card muted">لا توجد مواعيد اليوم</div>';
   ta.forEach(function(a){h+=apptCard(a)});
@@ -1106,9 +1108,130 @@ function apptCard(a){
    '<div class="muted">'+fdate(a.date)+' - '+esc(a.time)+'</div>'+(a.reason?'<div>'+esc(a.reason)+'</div>':'')+
    '<div class="row" style="margin-top:8px">'+
    (a.status==='محجوز'?'<button class="b" onclick="newVisit(\''+a.pid+'\',\''+a.id+'\')">بدء الكشف</button>':'')+
-   '<button class="b s" onclick="apptForm(\''+a.id+'\')">تعديل</button></div></div>';
+   (p&&waNum(p.phone)?'<button class="b s" onclick="waAppt(\''+a.id+'\')">💬 واتساب</button>':'')+
+   '<button class="b s" onclick="apptForm(\''+a.id+'\')">تعديل</button></div>'+
+   (p&&!waNum(p.phone)?'<div class="muted" style="font-size:12px;margin-top:4px">مفيش رقم موبايل مسجل، فمفيش زر واتساب</div>':'')+'</div>';
 }
 function newVisit(pid,aid){go(function(){visitForm(pid,null,aid)})}
+
+/* ---- واتساب: لينك wa.me برسالة جاهزة، مفيش أي إرسال تلقائي ---- */
+function waNum(ph){
+  var d=String(ph||'').replace(/[^0-9]/g,'');
+  if(!d)return '';
+  if(d.indexOf('00')===0)d=d.slice(2);
+  if(d.charAt(0)==='0')d='20'+d.slice(1);
+  if(d.length<9||d.length>15)return '';
+  return d;
+}
+function waOpen(pid,msg){
+  var p=P(pid),n=waNum(p&&p.phone);
+  if(!n){alert('مفيش رقم موبايل مسجل. سجله من تعديل بيانات الطفل.');return}
+  var u='https://wa.me/'+n+'?text='+encodeURIComponent(msg);
+  try{window.open(u,'_blank')}catch(e){location.href=u}
+}
+function waAppt(aid){
+  var a=db.appts.filter(function(x){return x.id===aid})[0];if(!a)return;
+  var p=P(a.pid),nm=p?p.name:'الطفل';
+  waOpen(a.pid,'أهلاً، تذكير بموعد '+nm+' في العيادة يوم '+fdate(a.date)+' الساعة '+a.time+'. لو الموعد مش مناسب كلمنا. عيادة الأطفال');
+}
+function waVacc(pid,vid){
+  var p=P(pid);if(!p)return;
+  var v=db.vsched.filter(function(x){return x.id===vid})[0];if(!v)return;
+  var d=dobOf(p)?addMonths(dobOf(p),+v.m):'';
+  waOpen(pid,'أهلاً، تذكير بتطعيم '+p.name+': '+v.name+(d?' (موعده '+d+')':'')+'. لو التطعيم اتاخد في مكان تاني بلغنا. عيادة الأطفال');
+}
+function waPatient(pid){
+  var p=P(pid);if(!p)return;
+  waOpen(pid,'أهلاً، بنطمن على '+p.name+' من عيادة الأطفال. لو في أي استفسار أو حابب تحجز موعد كلمنا.');
+}
+
+/* ---- ملاحظة صوتية: تحويل الكلام لنص (ar-EG)، ولو المتصفح مش بيدعم نسجل الصوت ---- */
+var VO={on:false,rec:null,base:'',final:'',chunks:[],mr:null,stream:null,playOnly:null};
+function voSupported(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)}
+function voStatus(t){var e=$('vo_st');if(e)e.textContent=t}
+function voStamp(){var d=new Date();return '🎤 '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes())}
+function voSet(txt){var e=$('v_n');if(!e)return;e.value=(VO.base?VO.base+'\n\n':'')+voStamp()+'\n'+txt}
+function voToggle(){if(VO.on)voStop();else if(voSupported())voStart();else voStartAudio()}
+function voStop(){
+  VO.on=false;
+  try{if(VO.rec)VO.rec.stop()}catch(e){}
+  try{if(VO.mr&&VO.mr.state!=='inactive')VO.mr.stop()}catch(e){}
+  var b=$('vo_b');if(b)b.textContent='🎤 ابدأ التسجيل';
+}
+function voStart(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  var r=new SR();r.lang='ar-EG';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+  VO.rec=r;VO.on=true;VO.final='';VO.base=($('v_n')||{}).value||'';
+  var b=$('vo_b');if(b)b.textContent='⏹ إيقاف التسجيل';
+  voStatus('بيسمع... اتكلم عادي');
+  r.onresult=function(e){
+    var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
+    VO.final=t;voSet(t);
+  };
+  r.onerror=function(e){
+    var m=(e&&e.error)||'';
+    if(m==='not-allowed'||m==='service-not-allowed'){VO.on=false;voStatus('المايك مش مسموح. من كروم: الإعدادات ← إعدادات الموقع ← المايك ← سماح.');var b2=$('vo_b');if(b2)b2.textContent='🎤 ابدأ التسجيل'}
+    else if(m==='no-speech')voStatus('مسمعتش حاجة، جرب تاني');
+    else voStatus('مشكلة في التسجيل: '+m);
+  };
+  r.onend=function(){
+    if(VO.on){try{r.start();return}catch(e){}}
+    voStatus(VO.final?'الكلام اتحول لنص واتحفظ في الملاحظات ✓':'اتوقف التسجيل');
+    var b3=$('vo_b');if(b3)b3.textContent='🎤 ابدأ التسجيل';
+  };
+  try{r.start()}catch(e){VO.on=false;voStatus('مش قادر يبدأ: '+e.message)}
+}
+function voStartAudio(){
+  if(!navigator.mediaDevices||!window.MediaRecorder){voStatus('المتصفح ده مش بيدعم التسجيل الصوتي. اكتب الملاحظة بالكلام.');return}
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+    VO.stream=st;VO.chunks=[];var mr=new MediaRecorder(st);VO.mr=mr;VO.on=true;
+    var b=$('vo_b');if(b)b.textContent='⏹ إيقاف التسجيل';
+    voStatus('المتصفح مش بيدعم تحويل الكلام لنص، فبنسجل الصوت نفسه');
+    mr.ondataavailable=function(e){if(e.data&&e.data.size)VO.chunks.push(e.data)};
+    mr.onstop=function(){
+      try{VO.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
+      var blob=new Blob(VO.chunks,{type:'audio/webm'});
+      var fr=new FileReader();
+      fr.onload=function(){
+        var u=fr.result;VO.playOnly=u;
+        if(u.length>400000){curAudio=null;voStatus('التسجيل طويل، تقدر تسمعه دلوقتي بس مش هيتحفظ مع الزيارة')}
+        else{curAudio=u;voStatus('التسجيل اتحفظ مع الزيارة ✓')}
+        voAudioBox();
+      };
+      fr.readAsDataURL(blob);
+    };
+    mr.start();
+  })['catch'](function(){voStatus('مش قادر أفتح المايك. اتأكد من إذن المايك للموقع.')});
+}
+function voAudioBox(){var e=$('vo_au');if(!e)return;var u=curAudio||VO.playOnly;e.innerHTML=u?'<audio controls src="'+u+'" style="width:100%;margin-bottom:8px"></audio>':''}
+
+/* ---- تقرير الشهر (للدكتور بس) ---- */
+var repMonth='';
+function report(){
+  if(isSecUI()){alert('تقرير الشهر للدكتور بس');return}
+  setT('تقرير الشهر',true);
+  var m=repMonth||today().slice(0,7);
+  var vs=db.visits.filter(function(v){return String(v.date||'').slice(0,7)===m});
+  var kids={};vs.forEach(function(v){kids[v.pid]=1});
+  var nk=Object.keys(kids).length;
+  var vac=0;
+  db.patients.forEach(function(p){['vg','vgo'].forEach(function(st){var g=p[st]||{};Object.keys(g).forEach(function(k){if(String(g[k]||'').slice(0,7)===m)vac++})})});
+  var cnt={};vs.forEach(function(v){var d=String(v.diagnosis||'').trim()||String(v.complaint||'').trim();if(!d)return;cnt[d]=(cnt[d]||0)+1});
+  var top=Object.keys(cnt).map(function(k){return{k:k,n:cnt[k]}}).sort(function(a,b){return b.n-a.n}).slice(0,6);
+  var mx=top.length?top[0].n:1;
+  var h='<div class="card"><label>الشهر</label><input type="month" id="rm" value="'+m+'" onchange="repMonth=this.value;report()"></div>'+
+   '<div class="grid"><div class="card"><div class="stat">'+vs.length+'</div><div class="muted" style="text-align:center">زيارة</div></div>'+
+   '<div class="card"><div class="stat">'+nk+'</div><div class="muted" style="text-align:center">طفل</div></div></div>'+
+   '<div class="grid"><div class="card"><div class="stat">'+vac+'</div><div class="muted" style="text-align:center">تطعيم مسجل</div></div>'+
+   '<div class="card"><div class="stat">'+(nk?Math.round(vs.length/nk*10)/10:0)+'</div><div class="muted" style="text-align:center">زيارة لكل طفل</div></div></div>'+
+   '<h3>أكثر التشخيصات والشكاوى</h3>';
+  if(!top.length)h+='<div class="card muted">مفيش تشخيصات مسجلة الشهر ده</div>';
+  top.forEach(function(x){
+    h+='<div class="card"><div class="row"><b style="font-size:15px">'+esc(x.k)+'</b><span class="tag">'+x.n+'</span></div>'+
+     '<div style="background:#e6edf5;border-radius:6px;height:12px;margin-top:6px;overflow:hidden"><div style="height:12px;width:'+Math.max(6,Math.round(x.n/mx*100))+'%;background:var(--acc)"></div></div></div>';
+  });
+  R(h);
+}
 
 /* PATIENTS */
 function patients(){
@@ -1188,7 +1311,8 @@ function patient(id){
    vaccSummary(p)+
    '<button class="b s" onclick="go(function(){patientForm(\''+id+'\')})">تعديل البيانات</button></div>'+
    '<button class="b big" onclick="newVisit(\''+id+'\')">+ كشف جديد</button>'+
-   '<button class="b big s" onclick="go(function(){apptForm(null,\''+id+'\')})">حجز موعد</button>';
+   '<button class="b big s" onclick="go(function(){apptForm(null,\''+id+'\')})">حجز موعد</button>'+
+   (waNum(p.phone)?'<button class="b big s" onclick="waPatient(\''+id+'\')">💬 واتساب لولي الأمر</button>':'<button class="b big s" style="opacity:.55" disabled>💬 واتساب (مفيش رقم مسجل)</button>');
   h+=patientExtras(id);
   if(as.length){h+='<h3>مواعيد قادمة</h3>';as.forEach(function(a){h+=apptCard(a)})}
   h+='<h3>الزيارات ('+vs.length+')</h3>';
@@ -1202,7 +1326,7 @@ var MEDS=['بخاخ أنف (Nasal spray)','استنشاق (inhalation)','مون�
 var SYMS=['رشح/التهاب أنف (Rhinitis)','كحة (Cough)','حرارة (fever)','صداع (Headache)','نزيف (bleeding)','تورم غدد (LN swelling)','قيء (vomiting)','إسهال (diarrhea)','طفح جلدي (skin rash)','بكاء (crying)','إمساك (constipation)','ألم بطن (Abd pain)','ألم عظام (Bone ache)'];
 function chk(n,l,sel){sel=sel||[];return l.map(function(x,i){return '<label style="font-size:16px;color:#1b2b2c;margin-bottom:6px"><input type="checkbox" class="ck_'+n+'" value="'+i+'"'+(sel.indexOf(x)>-1?' checked':'')+' style="width:auto;margin:0 0 0 8px"> '+x+'</label>'}).join('')}
 function picked(n,l){var r=[];document.querySelectorAll('.ck_'+n).forEach(function(c){if(c.checked)r.push(l[+c.value])});return r}
-var curPh=[];
+var curPh=[],curAudio=null;
 function thumbs(ids,del){return ids.map(function(id){return '<div style="position:relative;display:inline-block;margin:4px"><img data-id="'+id+'" src="'+(window.Android&&Android.thumb?Android.thumb(id):'')+'" onclick="Android.view(\''+id+'\')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bcd;background:#dde">'+(del?'<button class="b d" style="position:absolute;top:2px;left:2px;padding:0 8px;font-size:18px" onclick="rmPhoto(\''+id+'\')">×</button>':'')+'</div>'}).join('')}
 function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div class="muted">لا توجد صور</div>'}
 window.onPhoto=function(id){curPh.push(id);phBox()};
@@ -1210,7 +1334,7 @@ window.photoErr=function(m){if(m)alert(m)};
 function rmPhoto(id){if(!confirm('حذف الصورة؟'))return;curPh=curPh.filter(function(x){return x!==id});Android.del(id);phBox()}
 function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vid||'';
   var p=P(pid);var v=vid?db.visits.find(function(x){return x.id===vid}):{date:today(),weight:'',height:'',temp:'',complaint:'',exam:'',diagnosis:'',rx:'',notes:'',next:'',fee:'',meds:[],medsOther:'',syms:[],symsOther:'',pos:'',labs:'',ill:'',hc:'',paid:''};
-  curPh=(v.photos||[]).slice();
+  curPh=(v.photos||[]).slice();curAudio=v.audio||null;
   setT(vid?'تعديل الزيارة':'كشف جديد - '+p.name,true);
   R('<div class="card"><label>التاريخ</label><input type="date" id="v_d" value="'+esc(v.date)+'">'+
    '<div class="grid"><div><label>الوزن (كجم)</label><input type="number" step="0.01" id="v_w" value="'+esc(v.weight)+'"></div>'+
@@ -1229,13 +1353,13 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<label>العلاج / الروشتة (Treatment)</label><textarea id="v_rx" style="min-height:140px">'+esc(v.rx)+'</textarea>'+
    '<label>التحاليل والأشعة (Labs)</label><textarea id="v_labs">'+esc(v.labs)+'</textarea>'+
    '<label>صور (روشتة مكتوبة بخط اليد، تحاليل، أشعة...)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" style="flex:1" onclick="Android.camera()">📷 تصوير</button><button class="b s" style="flex:1" onclick="Android.gallery()">🖼 من المعرض</button></div><div id="phbox" style="margin-bottom:10px"></div>'+
-   '<label>ملاحظات وخطة (Notes, plan)</label><textarea id="v_n">'+esc(v.notes)+'</textarea>'+
+   '<label>ملاحظات وخطة (Notes, plan)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" id="vo_b" style="flex:1" onclick="voToggle()">🎤 ابدأ التسجيل</button><button class="b s" style="flex:1" onclick="$(\'v_n\').value=\'\';VO.playOnly=null;curAudio=null;voAudioBox();voStatus(\'\')">مسح</button></div><div id="vo_st" class="muted" style="margin-bottom:6px"></div><div id="vo_au"></div><textarea id="v_n">'+esc(v.notes)+'</textarea>'+
    '<label>موعد المتابعة (اختياري)</label><input type="date" id="v_nx" value="'+esc(v.next)+'">'+
    '<button class="b big" onclick="saveVisit(\''+pid+'\',\''+(vid||'')+'\',\''+(aid||'')+'\')">حفظ</button></div>');
   phBox();
 }
 function saveVisit(pid,vid,aid){
-  var o={date:$('v_d').value||today(),weight:$('v_w').value,height:$('v_h').value,temp:$('v_t').value,fee:$('v_fee').value,complaint:$('v_c').value,pos:$('v_pos').value,labs:$('v_labs').value,ill:$('v_ill').value,meds:picked('m',MEDS),medsOther:$('v_mo').value.trim(),syms:picked('s',SYMS),symsOther:$('v_so').value.trim(),diagnosis:$('v_dx').value.trim(),rx:$('v_rx').value,notes:$('v_n').value,next:$('v_nx').value,photos:curPh.slice(),hc:$('v_hc').value,paid:$('v_paid').value};
+  var o={date:$('v_d').value||today(),weight:$('v_w').value,height:$('v_h').value,temp:$('v_t').value,fee:$('v_fee').value,complaint:$('v_c').value,pos:$('v_pos').value,labs:$('v_labs').value,ill:$('v_ill').value,meds:picked('m',MEDS),medsOther:$('v_mo').value.trim(),syms:picked('s',SYMS),symsOther:$('v_so').value.trim(),diagnosis:$('v_dx').value.trim(),rx:$('v_rx').value,notes:$('v_n').value,next:$('v_nx').value,photos:curPh.slice(),hc:$('v_hc').value,paid:$('v_paid').value,audio:curAudio};
   var oldNext='';
   if(vid){var ex=db.visits.find(function(x){return x.id===vid});oldNext=ex.next;Object.assign(ex,o)}else{o.id=uid();o.pid=pid;db.visits.push(o);vid=o.id}
   if(aid){var a=db.appts.find(function(x){return x.id===aid});if(a)a.status='تم'}
@@ -1254,7 +1378,7 @@ function visitView(vid){
   function f(l,t){return t?'<h3>'+l+'</h3><pre>'+esc(t)+'</pre>':''}
   R('<div class="card"><b>'+fdate(v.date)+'</b>'+
    '<div class="muted">'+(v.weight?'الوزن '+esc(v.weight)+' كجم  ':'')+(v.height?'الطول '+esc(v.height)+' سم  ':'')+(v.temp?'الحرارة '+esc(v.temp)+'  ':'')+(v.hc?'محيط الرأس '+esc(v.hc):'')+'</div>'+
-   f('الأدوية المنتظمة',(v.meds||[]).concat(v.medsOther?[v.medsOther]:[]).join('، '))+f('الأعراض',(v.syms||[]).concat(v.symsOther?[v.symsOther]:[]).join('، '))+(v.ill?f('شدة المرض',v.ill+' / 10'):'')+f('الشكوى',v.complaint)+f('الفحص والنتائج',v.pos||v.exam)+f('التشخيص',v.diagnosis)+f('العلاج / الروشتة',v.rx)+f('التحاليل والأشعة',v.labs)+f('ملاحظات وخطة',v.notes)+((v.photos&&v.photos.length)?'<h3>الصور ('+v.photos.length+')</h3>'+thumbs(v.photos,false)+'<div class="muted">اضغط على الصورة لفتحها وتكبيرها</div>':'')+
+   f('الأدوية المنتظمة',(v.meds||[]).concat(v.medsOther?[v.medsOther]:[]).join('، '))+f('الأعراض',(v.syms||[]).concat(v.symsOther?[v.symsOther]:[]).join('، '))+(v.ill?f('شدة المرض',v.ill+' / 10'):'')+f('الشكوى',v.complaint)+f('الفحص والنتائج',v.pos||v.exam)+f('التشخيص',v.diagnosis)+f('العلاج / الروشتة',v.rx)+f('التحاليل والأشعة',v.labs)+f('ملاحظات وخطة',v.notes)+(v.audio?'<h3>ملاحظة صوتية</h3><audio controls src="'+v.audio+'" style="width:100%;margin-top:6px"></audio>':'')+((v.photos&&v.photos.length)?'<h3>الصور ('+v.photos.length+')</h3>'+thumbs(v.photos,false)+'<div class="muted">اضغط على الصورة لفتحها وتكبيرها</div>':'')+
    (v.next?'<h3>المتابعة</h3><div>'+fdate(v.next)+'</div>':'')+(v.fee||v.paid!==undefined?'<h3>الحساب</h3><div>الكشف: '+(+v.fee||0)+' | المدفوع: '+paidOf(v)+' | المتبقي: <b style="color:'+((+v.fee||0)-paidOf(v)>0?'#c0392b':'#1d6b2c')+'">'+money((+v.fee||0)-paidOf(v))+'</b></div>':'')+'<div class="row" style="margin-top:8px;gap:6px"><input type="number" id="pay_in" value="'+paidOf(v)+'" style="margin:0"><button class="b" onclick="setPaid(\''+vid+'\')">تحديث المدفوع</button></div>'+'</div>'+
    (v.rx?'<button class="b big" onclick="Android.share(rxText(db.visits.find(function(x){return x.id===\''+vid+'\'})))">مشاركة الروشتة (واتساب وغيره)</button>':'')+
    '<button class="b big s" onclick="go(function(){visitForm(\''+v.pid+'\',\''+vid+'\')})">تعديل</button>'+
