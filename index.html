@@ -799,7 +799,7 @@ function vaccHome(){
   h+='<h3>مستحق خلال ١٤ يوم ('+soon.length+')</h3>';
   if(!soon.length)h+='<div class="card muted">لا يوجد</div>';
   soon.forEach(function(r){h+=vcard(r,false)});
-  h+='<div class="muted" style="margin-top:10px">تظهر هنا الأطفال حتى ٦ سنوات ولهم تاريخ ميلاد أو عمر مسجل. لو الطفل أخذ التطعيمات في مكان آخر افتح ملفه واضغط "تم كل ما فات".</div>';
+  h+='<div class="muted" style="margin-top:10px">تظهر هنا الأطفال حتى ٦ سنوات ولهم تاريخ ميلاد أو عمر مسجل. لو الطفل أخذ التطعيمات في مكان آخر افتح ملفه واضغط "تم التطعيمات حسب الموعد".</div>';
   R(h);
 }
 function vcard(r,late){
@@ -814,7 +814,7 @@ function vaccPatient(pid){
   var dob=dobOf(p);
   if(!dob){R('<div class="card">أضف تاريخ ميلاد الطفل أو عمره في بياناته لحساب مواعيد التطعيمات.</div>');return}
   var t=today(),g=vgOf(p);
-  var h='<div class="card muted">تاريخ الميلاد'+(p.dob?'':' (تقديري من العمر)')+': '+dob+'</div><button class="b big s" onclick="vaccAllPast(\''+pid+'\')">تم كل ما فات موعده (حتى اليوم)</button>';
+  var h='<div class="card muted">تاريخ الميلاد'+(p.dob?'':' (تقديري من العمر)')+': '+dob+'</div>';
   h+=vaccBlock(p);
   db.vsched.slice().sort(function(a,b){return a.m-b.m}).forEach(function(v){
     var d=addMonths(dob,+v.m),given=g[v.id];
@@ -831,22 +831,59 @@ function vRow(p,list,store,pid){
   var h='<table class="vt"><tr><th>الجرعة</th><th>السن</th><th class="tk">تم</th></tr>';
   list.slice().sort(function(a,b){return a.m-b.m}).forEach(function(v){
     var d=g[v.id];
-    h+='<tr><td>'+esc(v.name)+(d?'<div class="dt">'+esc(d)+'</div>':'')+'</td><td>'+v.m+' شهر</td>'+
+    var auto=(store==='vg'&&p.vgLast&&p.vgLast.ids&&p.vgLast.ids.indexOf(v.id)>-1)?' <span class="tag" style="font-size:11px;padding:0 5px">آلي</span>':'';
+    h+='<tr><td>'+esc(v.name)+auto+(d?'<div class="dt">'+esc(d)+'</div>':'')+'</td><td>'+v.m+' شهر</td>'+
        '<td class="tk"><input type="checkbox"'+(d?' checked':'')+' onchange="tickV(\''+pid+'\',\''+store+'\',\''+v.id+'\',this.checked)"></td></tr>';
   });
   return h+'</table>';
 }
-function tickV(pid,store,vid,on){var p=P(pid);if(!p)return;p[store]=p[store]||{};if(on)p[store][vid]=today();else delete p[store][vid];save()}
+function tickV(pid,store,vid,on){var p=P(pid);if(!p)return;p[store]=p[store]||{};if(on)p[store][vid]=today();else delete p[store][vid];
+  if(p.vgLast&&p.vgLast.ids){p.vgLast.ids=p.vgLast.ids.filter(function(x){return x!==vid});if(!p.vgLast.ids.length)delete p.vgLast}
+  save()}
 function vaccBlock(p){
   var h='<div class="card"><h3 style="margin-top:0">تطعيمات وزارة الصحة (إجبارية)</h3>'+
     vRow(p,db.vsched,'vg',p.id)+
-    '<div class="muted" style="font-size:12px;margin-top:6px">الجدول من جدول وزارة الصحة والسكان المصري للأطفال من الولادة حتى ١٨ شهر (منشور مايو ٢٠٢٥).</div></div>'+
+    '<button class="b big s" style="margin-top:8px" onclick="vaccDueAll(\''+p.id+'\')">تم التطعيمات حسب الموعد</button>'+vaccUndoCard(p)+
+    '<div class="muted" style="font-size:12px;margin-top:6px">الجدول من جدول وزارة الصحة والسكان المصري للأطفال من الولادة حتى ١٨ شهر (منشور مايو ٢٠٢٥). الزرار بيسجل كل جرعة وصل سنها من تاريخ ميلاد الطفل بتاريخ موعدها، وتقدر تشيل علامة أي جرعة لوحدها.</div></div>'+
     '<div class="card"><h3 style="margin-top:0">تطعيمات إضافية (اختيارية)</h3>'+
     vRow(p,db.vopt,'vgo',p.id)+
     '<div class="muted" style="font-size:12px;margin-top:6px">الأعمار استرشادية من جداول فاكسيرا للتطعيمات الإضافية؛ راجع الطبيب قبل التطعيم.</div></div>';
   return h;
 }
 function setVg(pid,vid,date){var p=P(pid),g=vgOf(p);if(date)g[vid]=date;else delete g[vid];save();vaccPatient(pid)}
+/* كل جرعة وصل سنها من تاريخ ميلاد الطفل تتسجل بتاريخ موعدها، بضغطة واحدة، وقابلة للتراجع */
+function vaccDueAll(pid){
+  var p=P(pid);if(!p)return;
+  var dob=dobOf(p);if(!dob){alert('أضف تاريخ ميلاد الطفل أو عمره أولا.');return}
+  var ageM=monthsBetween(dob,today());
+  var g=vgOf(p),ids=[],prev={};
+  db.vsched.forEach(function(v){
+    if(+v.m>ageM)return;
+    if(g[v.id])return;
+    prev[v.id]=null;
+    g[v.id]=addMonths(dob,+v.m);
+    ids.push(v.id);
+  });
+  if(!ids.length){alert('مفيش جرعات مستحقة عليه حسب سنه ('+ageM+' شهر).');return}
+  p.vgLast={ids:ids,prev:prev,at:today(),ageM:ageM};
+  save();renderNow();
+}
+function vaccUndo(pid){
+  var p=P(pid);if(!p||!p.vgLast)return;
+  var L=p.vgLast;p.vg=p.vg||{};
+  (L.ids||[]).forEach(function(id){if(L.prev&&L.prev[id])p.vg[id]=L.prev[id];else delete p.vg[id]});
+  delete p.vgLast;
+  save();renderNow();
+}
+function vaccUndoCard(p){
+  var L=p.vgLast;if(!L||!L.ids||!L.ids.length)return '';
+  var names=L.ids.map(function(id){var v=db.vsched.filter(function(x){return x.id===id})[0];return v?esc(v.name):''}).filter(function(x){return !!x});
+  return '<div class="card" style="background:var(--accS);border:1px solid var(--acc)">'+
+   '<div><b>تم تسجيل '+L.ids.length+' جرعة حسب الموعد</b>'+(L.at?' بتاريخ '+esc(L.at):'')+'</div>'+
+   '<div class="muted" style="font-size:12px;margin-top:4px">'+names.join('، ')+'</div>'+
+   '<div class="muted" style="font-size:12px;margin-top:4px">لو أي جرعة اتاخدت في مكان تاني، شيل علامتها من الجدول تحت.</div>'+
+   '<button class="b s" style="margin-top:8px" onclick="vaccUndo(\''+p.id+'\')">تراجع عن التسجيل الجماعي</button></div>';
+}
 function vaccAllPast(pid){
   if(!confirm('تسجيل كل التطعيمات التي مر موعدها كمُعطاة في موعدها؟'))return;
   var p=P(pid),g=vgOf(p),dob=dobOf(p),t=today();
