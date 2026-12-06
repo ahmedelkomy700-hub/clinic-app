@@ -10,28 +10,38 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:sans-serif;background:#eef4f4;color:#1b2b2c;font-size:17px}
-header{background:#0f8b8d;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+:root{--acc:#4aa3df;--accD:#2b7fc0;--accS:#e3f1fb}
+body{margin:0;font-family:sans-serif;color:#1b2b2c;font-size:17px;background:#f4faff}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.55;background:radial-gradient(circle at 8% 12%,#cfe8ff 0 34px,transparent 35px),radial-gradient(circle at 88% 7%,#ffe0ea 0 26px,transparent 27px),radial-gradient(circle at 20% 74%,#ffe9c9 0 30px,transparent 31px),radial-gradient(circle at 78% 58%,#d8f2e6 0 22px,transparent 23px),radial-gradient(circle at 46% 92%,#e6e1ff 0 28px,transparent 29px),radial-gradient(circle at 62% 30%,#cfe8ff 0 18px,transparent 19px)}
+header{background:var(--accD);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
 header h1{font-size:20px;margin:0;flex:1}
 header button{background:none;border:0;color:#fff;font-size:26px;padding:0 6px}
 main{padding:12px;padding-bottom:90px}
 .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .muted{color:#667;font-size:14px}
-button.b{background:#0f8b8d;color:#fff;border:0;border-radius:10px;padding:12px 14px;font-size:16px}
-button.b.s{background:#e3eeee;color:#0f6466}
+button.b{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 14px;font-size:16px}
+button.b.s{background:var(--accS);color:var(--accD)}
 button.b.d{background:#c0392b}
 button.big{width:100%;margin-bottom:10px;padding:16px;font-size:18px}
 input,select,textarea{width:100%;padding:11px;border:1px solid #bcd;border-radius:9px;font-size:16px;margin:4px 0 10px;background:#fff;font-family:inherit}
 textarea{min-height:90px}
 label{font-size:14px;color:#456;display:block}
-.fab{position:fixed;bottom:18px;left:18px;background:#0f8b8d;color:#fff;border:0;border-radius:28px;padding:15px 22px;font-size:18px;box-shadow:0 3px 8px #0004}
-.tag{display:inline-block;border-radius:8px;padding:2px 8px;font-size:13px;background:#e3eeee;color:#0f6466}
+.fab{position:fixed;bottom:18px;left:18px;background:var(--acc);color:#fff;border:0;border-radius:28px;padding:15px 22px;font-size:18px;box-shadow:0 3px 8px #0004}
+.tag{display:inline-block;border-radius:8px;padding:2px 8px;font-size:13px;background:var(--accS);color:var(--accD)}
 .tag.done{background:#d5f0d9;color:#1d6b2c}.tag.cancel{background:#f6d6d2;color:#a02a1c}
 h3{margin:14px 0 8px}
+table.vt{width:100%;border-collapse:collapse;font-size:15px}
+table.vt th,table.vt td{border-bottom:1px solid #dbe7f3;padding:8px 4px;text-align:right;vertical-align:middle}
+table.vt th{background:var(--accS);color:var(--accD);font-size:14px}
+table.vt tr:last-child td{border-bottom:0}
+table.vt td.tk{width:46px;text-align:center}
+table.vt input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--acc)}
+table.vt .dt{font-size:12px;color:#667}
+.growbox{background:#fff;border-radius:12px;padding:8px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
 pre{white-space:pre-wrap;font-family:inherit;margin:4px 0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.stat{text-align:center;font-size:30px;font-weight:bold;color:#0f8b8d}
+.stat{text-align:center;font-size:30px;font-weight:bold;color:var(--accD)}
 </style></head><body>
 
 <div id="cloudGate" style="display:none;position:fixed;inset:0;background:#0f8b8d;color:#fff;z-index:120;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center">
@@ -47,7 +57,7 @@ pre{white-space:pre-wrap;font-family:inherit;margin:4px 0}
 <div id="cloudStatus" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);background:#0f6466;color:#fff;font-size:12px;padding:4px 10px;border-radius:999px;opacity:0;transition:opacity .3s;z-index:130;pointer-events:none"></div>
 <header><button id="bk" onclick="goBack()" style="display:none">›</button><h1 id="ttl">عيادة الأطفال</h1></header>
 <main id="app"></main>
-<div id="lock" style="display:none;position:fixed;inset:0;background:#0f8b8d;color:#fff;z-index:99;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center">
+<div id="lock" style="display:none;position:fixed;inset:0;background:var(--accD);color:#fff;z-index:99;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center">
 <div style="font-size:54px">🔒</div><h2 id="lk_t" style="margin:8px 0">عيادة الأطفال</h2><div id="lk_m" style="min-height:24px;margin-bottom:8px"></div>
 <div id="lk_d" style="font-size:34px;letter-spacing:10px;min-height:48px;direction:ltr"></div>
 <div id="lk_k" style="display:grid;grid-template-columns:repeat(3,76px);gap:12px;direction:ltr;margin-top:10px"></div>
@@ -684,6 +694,10 @@ var DEFSCHED=[['hepb','التهاب كبدي B (أول ٢٤ ساعة)',0],['opv0
 ['opv4','شلل الأطفال - الجرعة الرابعة (نقط)',9],['vita1','فيتامين أ (كبسولة)',9],
 ['opv5','شلل الأطفال - الجرعة الخامسة (نقط)',12],['mmr1','MMR (حصبة - نكاف - حصبة ألماني)',12],
 ['opvb','شلل الأطفال - الجرعة المنشطة (نقط)',18],['dpt','الثلاثي المنشط DPT',18],['mmr2','MMR - الجرعة المنشطة',18],['vita2','فيتامين أ (٣ كبسولات)',18]];
+var CDC={"wm":[[1.815151,3.530203,0.152385],[1.547523,4.003106,0.146025],[1.068796,4.879525,0.136479],[0.695974,5.672889,0.129678],[0.419815,6.391392,0.124717],[0.219867,7.041836,0.121040],[0.077506,7.630425,0.118271],[-0.021908,8.162951,0.116154],[-0.089441,8.644832,0.114510],[-0.133409,9.081120,0.113217],[-0.160095,9.476500,0.112186],[-0.174297,9.835308,0.111355],[-0.179719,10.161536,0.110676],[-0.179254,10.458854,0.110119],[-0.175184,10.730626,0.109657],[-0.169323,10.979925,0.109274],[-0.163114,11.209555,0.108956],[-0.157710,11.422068,0.108695],[-0.154023,11.619777,0.108483],[-0.152762,11.804779,0.108317],[-0.154467,11.978966,0.108194],[-0.159522,12.144043,0.108111],[-0.168179,12.301541,0.108067],[-0.180567,12.452830,0.108062],[-0.196702,12.599135,0.108095],[-0.216501,12.741544,0.108166],[-0.239790,12.881023,0.108275],[-0.266316,13.018424,0.108421],[-0.295755,13.154497,0.108605],[-0.327729,13.289897,0.108826],[-0.361817,13.425194,0.109083],[-0.397568,13.560881,0.109378],[-0.434520,13.697379,0.109708],[-0.472189,13.835046,0.110073],[-0.510123,13.974182,0.110473],[-0.547886,14.115032,0.110907],[-0.603338,14.329944,0.111621],[-0.621320,14.402627,0.111875],[-0.656296,14.549646,0.112406],[-0.689735,14.698933,0.112967],[-0.721410,14.850542,0.113558],[-0.751175,15.004491,0.114177],[-0.778904,15.160785,0.114822],[-0.804515,15.319402,0.115493],[-0.828003,15.480303,0.116188],[-0.849380,15.643433,0.116904],[-0.868700,15.808725,0.117641],[-0.886034,15.976105,0.118397],[-0.901508,16.145482,0.119169],[-0.915242,16.316767,0.119955],[-0.927378,16.489865,0.120755],[-0.938070,16.664675,0.121565],[-0.947478,16.841099,0.122385],[-0.955766,17.019037,0.123212],[-0.963097,17.198391,0.124044],[-0.969633,17.379063,0.124879],[-0.975532,17.560962,0.125716],[-0.980938,17.744001,0.126554],[-0.986007,17.928091,0.127390],[-0.990867,18.113156,0.128224],[-0.995644,18.299123,0.129054]],"hm":[[1.267004,49.988884,0.053112],[0.511238,52.695975,0.048693],[-0.452244,56.628429,0.044117],[-0.990595,59.608953,0.041796],[-1.285838,62.077000,0.040454],[-1.430312,64.216864,0.039634],[-1.476575,66.125315,0.039124],[-1.456838,67.860180,0.038812],[-1.391899,69.459085,0.038633],[-1.295715,70.948039,0.038547],[-1.177919,72.345861,0.038526],[-1.045326,73.666654,0.038553],[-0.902801,74.921297,0.038616],[-0.753908,76.118375,0.038703],[-0.601264,77.264799,0.038811],[-0.446805,78.366223,0.038932],[-0.291975,79.427340,0.039063],[-0.137848,80.452095,0.039202],[0.014776,81.443836,0.039347],[0.165304,82.405436,0.039494],[0.313302,83.339381,0.039644],[0.458455,84.247834,0.039795],[0.600545,85.132697,0.039946],[0.739439,85.995649,0.040097],[0.875000,86.838175,0.040247],[1.007208,87.661609,0.040396],[0.837251,88.452473,0.040578],[0.681493,89.223264,0.040723],[0.538780,89.975492,0.040833],[0.407697,90.710409,0.040909],[0.286762,91.429078,0.040952],[0.174489,92.132424,0.040965],[0.069445,92.821272,0.040950],[-0.029721,93.496379,0.040909],[-0.124252,94.158465,0.040844],[-0.215288,94.808229,0.040758],[-0.303854,95.446370,0.040654],[-0.390918,95.273591,0.040534],[-0.254801,95.914749,0.040573],[-0.125655,96.547343,0.040617],[-0.003167,97.171913,0.040666],[0.112912,97.788977,0.040721],[0.222755,98.399028,0.040782],[0.326530,99.002543,0.040848],[0.424362,99.599977,0.040919],[0.516353,100.191764,0.040996],[0.602595,100.778320,0.041076],[0.683171,101.360041,0.041162],[0.758158,101.937306,0.041251],[0.827637,102.510474,0.041344],[0.891686,103.079885,0.041441],[0.950392,103.645864,0.041540],[1.003830,104.208713,0.041641],[1.052136,104.768726,0.041745],[1.095367,105.326164,0.041850],[1.133652,105.881282,0.041956],[1.167104,106.434315,0.042063],[1.195845,106.985477,0.042170],[1.220004,107.534968,0.042277],[1.239716,108.082970,0.042383],[1.255121,108.629646,0.042489]],"wf":[[1.509188,3.399186,0.142107],[1.357944,3.797528,0.138076],[1.105538,4.544777,0.131734],[0.902597,5.230584,0.126893],[0.734121,5.859961,0.123025],[0.590235,6.437588,0.119841],[0.464392,6.967850,0.117167],[0.352164,7.454854,0.114894],[0.250498,7.902436,0.112950],[0.157248,8.314178,0.111285],[0.070886,8.693418,0.109864],[-0.009685,9.043262,0.108661],[-0.085258,9.366594,0.107656],[-0.156409,9.666089,0.106835],[-0.223559,9.944226,0.106183],[-0.287013,10.203294,0.105691],[-0.346999,10.445406,0.105350],[-0.403689,10.672507,0.105150],[-0.457219,10.886386,0.105084],[-0.507701,11.088682,0.105144],[-0.555236,11.280895,0.105323],[-0.599921,11.464397,0.105613],[-0.641854,11.640434,0.106007],[-0.681138,11.810139,0.106498],[-0.717883,11.974537,0.107078],[-0.752206,12.134555,0.107740],[-0.784234,12.291025,0.108477],[-0.814097,12.444692,0.109281],[-0.841935,12.596223,0.110144],[-0.867889,12.746209,0.111061],[-0.892103,12.895172,0.112023],[-0.914719,13.043572,0.113023],[-0.935880,13.191808,0.114056],[-0.955723,13.340229,0.115115],[-0.974381,13.489134,0.116193],[-0.991981,13.638774,0.117286],[-1.016653,13.865074,0.118939],[-1.024471,13.941083,0.119492],[-1.039574,14.094072,0.120596],[-1.054039,14.248445,0.121695],[-1.067947,14.404292,0.122785],[-1.081374,14.561675,0.123863],[-1.094381,14.720640,0.124927],[-1.107022,14.881214,0.125973],[-1.119339,15.043406,0.127000],[-1.131368,15.207214,0.128006],[-1.143136,15.372627,0.128990],[-1.154662,15.539622,0.129951],[-1.165958,15.708170,0.130889],[-1.177030,15.878237,0.131802],[-1.187871,16.049785,0.132692],[-1.198484,16.222771,0.133559],[-1.208854,16.397154,0.134403],[-1.218965,16.572891,0.135226],[-1.228798,16.749942,0.136028],[-1.238331,16.928266,0.136811],[-1.247538,17.107826,0.137576],[-1.256392,17.288589,0.138324],[-1.264865,17.470524,0.139058],[-1.272926,17.653607,0.139779],[-1.280545,17.837817,0.140490]],"hf":[[-1.295961,49.286396,0.050086],[-0.809250,51.683581,0.046819],[-0.050783,55.286128,0.043444],[0.476851,58.093819,0.041716],[0.843300,60.459808,0.040705],[1.097562,62.536697,0.040080],[1.272510,64.406328,0.039687],[1.390429,66.118416,0.039445],[1.466734,67.705744,0.039305],[1.512302,69.191236,0.039237],[1.534951,70.591639,0.039222],[1.540391,71.919617,0.039245],[1.532853,73.185010,0.039296],[1.515509,74.395644,0.039370],[1.490765,75.557854,0.039460],[1.460458,76.676859,0.039562],[1.426006,77.757010,0.039675],[1.388507,78.801984,0.039794],[1.348818,79.814919,0.039919],[1.307610,80.798515,0.040048],[1.265408,81.755121,0.040180],[1.222628,82.686788,0.040314],[1.179594,83.595325,0.040450],[1.136564,84.482332,0.040586],[1.093732,85.349236,0.040723],[1.051273,86.197317,0.040860],[1.041951,87.090263,0.041142],[1.012592,87.957142,0.041349],[0.970542,88.796018,0.041500],[0.921130,89.605512,0.041611],[0.868221,90.384767,0.041692],[0.814544,91.133417,0.041754],[0.761958,91.851544,0.041804],[0.711660,92.539635,0.041847],[0.664323,93.198544,0.041888],[0.620285,93.829454,0.041929],[0.579556,94.433823,0.041972],[0.541981,94.213357,0.042018],[0.511430,94.796432,0.042105],[0.482800,95.373919,0.042200],[0.455521,95.946927,0.042300],[0.429150,96.516449,0.042405],[0.403352,97.083372,0.042513],[0.377878,97.648481,0.042622],[0.352556,98.212466,0.042731],[0.327270,98.775931,0.042840],[0.301955,99.339397,0.042947],[0.276584,99.903312,0.043054],[0.251158,100.468052,0.043158],[0.225706,101.033927,0.043260],[0.200271,101.601190,0.043359],[0.174913,102.170036,0.043456],[0.149700,102.740609,0.043551],[0.124707,103.313008,0.043642],[0.100013,103.887284,0.043731],[0.075699,104.463451,0.043817],[0.051848,105.041485,0.043900],[0.028540,105.621329,0.043980],[0.005854,106.202892,0.044058],[-0.016134,106.786058,0.044133],[-0.037351,107.370684,0.044206]]};
+var DEFOPT=[['rota','الروتا فيروس (فموي)',2],['pcv1','المكورات الرئوية PCV - جرعة ١',2],['pcv2','المكورات الرئوية PCV - جرعة ٢',4],['pcv3','المكورات الرئوية PCV - جرعة ٣',6],
+['hepa1','الالتهاب الكبدي A - جرعة ١',12],['hepa2','الالتهاب الكبدي A - جرعة ٢',18],['var1','الجدري المائي - جرعة ١',12],['var2','الجدري المائي - جرعة ٢',48],
+['flu','الإنفلونزا الموسمية (سنويا)',6],['mening','المكورات السحائية',24],['typh','التيفويد',24],['hpv','فيروس الورم الحلمي HPV',108]];
 var DEFDRUGS=[['باراسيتامول شراب ١٢٠ مجم/٥ مل','dose',10,15,4,120,5,'قيمة مبدئية - راجعها'],['إيبوبروفين شراب ١٠٠ مجم/٥ مل','dose',5,10,3,100,5,'قيمة مبدئية - راجعها'],['أموكسيسيلين شراب ٢٥٠ مجم/٥ مل','day',40,90,2,250,5,'قيمة مبدئية - راجعها (التركيز يختلف حسب المنتج)']];
 var K='clinic_v1';
 var db=mig(load());
@@ -708,12 +722,24 @@ function ageOf(p){
   if(m<24)return m+' شهر';
   var y=Math.floor(m/12),r=m%12;return y+' سنة'+(r?' و'+r+' شهر':'');
 }
-var stack=[];
-function go(fn){stack.push(fn);fn()}
+var stack=[],histDepth=1;
+function go(fn){stack.push(fn);try{histDepth++;history.pushState({d:histDepth},'')}catch(e){}fn()}
 function goBack(){
   if(locked)return false;
   if(stack.length<=1)return false;
-  stack.pop();stack[stack.length-1]();return true;
+  try{history.back();return true}catch(e){stack.pop();stack[stack.length-1]();return true}
+}
+/* زر الرجوع في الموبايل يرجّع شاشة ورا شاشة، ويخرج من التطبيق بس وهو في الرئيسية */
+window.addEventListener('popstate',function(){
+  if(locked)return;
+  if(stack.length>1){stack.pop();stack[stack.length-1]();}
+});
+function resetStack(fn){stack=[fn];try{histDepth=1;history.replaceState({d:1},'')}catch(e){}fn()}
+function setAcc(p){
+  var girl=!!(p&&p.sex==='أنثى');
+  document.body.style.setProperty('--acc',girl?'#f4a7bd':'#4aa3df');
+  document.body.style.setProperty('--accD',girl?'#c2557a':'#2b7fc0');
+  document.body.style.setProperty('--accS',girl?'#fde8ef':'#e3f1fb');
 }
 function setT(t,back){$('ttl').textContent=t;$('bk').style.display=back?'':'none';window.scrollTo(0,0)}
 function R(h){if(locked)return;$('app').innerHTML=h}
@@ -722,6 +748,7 @@ function R(h){if(locked)return;$('app').innerHTML=h}
 function mig(d){
   d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
+  if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.drugs)d.drugs=DEFDRUGS.map(function(x,i){return{id:'d'+i,name:x[0],basis:x[1],lo:x[2],hi:x[3],times:x[4],mg:x[5],ml:x[6],maxDose:'',fav:false,note:x[7]}});
   return d;
 }
@@ -782,11 +809,13 @@ function vcard(r,late){
 }
 function vaccPatient(pid){
   var p=P(pid);if(!p){goBack();return}
+  setAcc(p);
   setT('تطعيمات - '+p.name,true);
   var dob=dobOf(p);
   if(!dob){R('<div class="card">أضف تاريخ ميلاد الطفل أو عمره في بياناته لحساب مواعيد التطعيمات.</div>');return}
   var t=today(),g=vgOf(p);
   var h='<div class="card muted">تاريخ الميلاد'+(p.dob?'':' (تقديري من العمر)')+': '+dob+'</div><button class="b big s" onclick="vaccAllPast(\''+pid+'\')">تم كل ما فات موعده (حتى اليوم)</button>';
+  h+=vaccBlock(p);
   db.vsched.slice().sort(function(a,b){return a.m-b.m}).forEach(function(v){
     var d=addMonths(dob,+v.m),given=g[v.id];
     var st=given?'<span class="tag done">تم '+given+'</span>':(d<t?'<span class="tag cancel">متأخر</span>':(d<=addDays(t,14)?'<span class="tag">قريب</span>':'<span class="tag">قادم</span>'));
@@ -795,6 +824,27 @@ function vaccPatient(pid){
      (given?'<button class="b s" onclick="setVg(\''+pid+'\',\''+v.id+'\',\'\')">إلغاء</button>':'<button class="b" onclick="setVg(\''+pid+'\',\''+v.id+'\',today())">تم اليوم</button>')+'</div></div>';
   });
   R(h);
+}
+/* جدولان: تطعيمات الوزارة الإجبارية + التطعيمات الإضافية، وعلامة صح لكل جرعة */
+function vRow(p,list,store,pid){
+  var g=p[store]||{};
+  var h='<table class="vt"><tr><th>الجرعة</th><th>السن</th><th class="tk">تم</th></tr>';
+  list.slice().sort(function(a,b){return a.m-b.m}).forEach(function(v){
+    var d=g[v.id];
+    h+='<tr><td>'+esc(v.name)+(d?'<div class="dt">'+esc(d)+'</div>':'')+'</td><td>'+v.m+' شهر</td>'+
+       '<td class="tk"><input type="checkbox"'+(d?' checked':'')+' onchange="tickV(\''+pid+'\',\''+store+'\',\''+v.id+'\',this.checked)"></td></tr>';
+  });
+  return h+'</table>';
+}
+function tickV(pid,store,vid,on){var p=P(pid);if(!p)return;p[store]=p[store]||{};if(on)p[store][vid]=today();else delete p[store][vid];save()}
+function vaccBlock(p){
+  var h='<div class="card"><h3 style="margin-top:0">تطعيمات وزارة الصحة (إجبارية)</h3>'+
+    vRow(p,db.vsched,'vg',p.id)+
+    '<div class="muted" style="font-size:12px;margin-top:6px">الجدول من جدول وزارة الصحة والسكان المصري للأطفال من الولادة حتى ١٨ شهر (منشور مايو ٢٠٢٥).</div></div>'+
+    '<div class="card"><h3 style="margin-top:0">تطعيمات إضافية (اختيارية)</h3>'+
+    vRow(p,db.vopt,'vgo',p.id)+
+    '<div class="muted" style="font-size:12px;margin-top:6px">الأعمار استرشادية من جداول فاكسيرا للتطعيمات الإضافية؛ راجع الطبيب قبل التطعيم.</div></div>';
+  return h;
 }
 function setVg(pid,vid,date){var p=P(pid),g=vgOf(p);if(date)g[vid]=date;else delete g[vid];save();vaccPatient(pid)}
 function vaccAllPast(pid){
@@ -817,6 +867,11 @@ function vsDel(id){if(!confirm('حذف هذا التطعيم من الجدول؟
 function vsAdd(){db.vsched.push({id:'u'+uid(),name:'تطعيم جديد',m:0});save();vaccSched()}
 function vsReset(){if(!confirm('استبدال الجدول بالجدول الأصلي؟ تعديلاتك على الجدول ستضيع.'))return;db.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});save();vaccSched()}
 /* ---- growth ---- */
+function lmsC(kind,sex,mo){
+  var a=CDC[kind+sex];if(!a)return null;
+  var i=Math.floor(mo);if(i<0)i=0;if(i>=60)return a[60];
+  var f=mo-i;return[0,1,2].map(function(k){return a[i][k]+(a[i+1][k]-a[i][k])*f});
+}
 function lms(kind,sex,mo){var a=WHO[kind+sex];var i=Math.floor(mo);if(i>=60)return a[60];var f=mo-i;return[0,1,2].map(function(k){return a[i][k]+(a[i+1][k]-a[i][k])*f})}
 function zVal(l,m,s,z){return l===0?m*Math.exp(s*z):m*Math.pow(1+l*s*z,1/l)}
 function valZ(l,m,s,x){return l===0?Math.log(x/m)/s:(Math.pow(x/m,l)-1)/(l*s)}
@@ -824,6 +879,7 @@ function ncdf(z){var t=1/(1+0.2316419*Math.abs(z)),d=0.3989423*Math.exp(-z*z/2),
 var GK={w:{t:'الوزن',u:'كجم',f:'weight'},h:{t:'الطول',u:'سم',f:'height'},c:{t:'محيط الرأس',u:'سم',f:'hc'}};
 function growth(pid,kind){
   var p=P(pid);if(!p){goBack();return}
+  setAcc(p);
   kind=kind||'w';
   var dob=dobOf(p),sex=p.sex==='أنثى'?'f':'m',k=GK[kind];
   setT('منحنيات النمو - '+p.name,true);
@@ -835,15 +891,18 @@ function growth(pid,kind){
   db.visits.filter(function(v){return v.pid===pid&&v[k.f]!==''&&v[k.f]!=null&&!isNaN(+v[k.f])&&+v[k.f]>0}).sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(v){
     var mo=monthsBetween(dob,v.date);if(mo<0||mo>60){skipped++;return}
     var s3=lms(kind,sex,mo);var z=valZ(s3[0],s3[1],s3[2],+v[k.f]);
-    pts.push({mo:mo,val:+v[k.f],z:z,date:v.date});
+    var c3=lmsC(kind,sex,mo);var zc=c3?valZ(c3[0],c3[1],c3[2],+v[k.f]):null;
+    pts.push({mo:mo,val:+v[k.f],z:z,zc:zc,date:v.date});
   });
-  h+='<div class="card" style="padding:6px"><canvas id="cv" style="width:100%;height:320px"></canvas><div class="muted" style="font-size:12px">الخطوط: النسب المئوية ٣ و١٥ و٥٠ و٨٥ و٩٧ (منظمة الصحة العالمية، ٠ إلى ٥ سنوات)</div></div>';
+  h+='<div class="card" style="padding:6px"><canvas id="cv" style="width:100%;height:320px"></canvas><div class="muted" style="font-size:12px">الخطوط المتصلة: منظمة الصحة العالمية (٣ و١٥ و٥٠ و٨٥ و٩٧). المتقطعة: مرجع CDC الأمريكي (٣ و٥٠ و٩٧). ٠ إلى ٥ سنوات.</div></div>';
   if(!pts.length)h+='<div class="card muted">لا توجد قياسات '+k.t+' مسجلة في الزيارات (من ٠ إلى ٥ سنوات). سجل القياس في شاشة الكشف.</div>';
   else{
     var last=pts[pts.length-1];
-    h+='<div class="card"><b>آخر قياس: '+last.val+' '+k.u+'</b><div>العمر: '+(last.mo<24?Math.round(last.mo*10)/10+' شهر':Math.round(last.mo/12*10)/10+' سنة')+'</div><div style="color:'+(Math.abs(last.z)>2?'#c0392b':'#1d6b2c')+'">النسبة المئوية ≈ '+(Math.round(ncdf(last.z)*1000)/10)+' (Z = '+(Math.round(last.z*100)/100)+')'+(Math.abs(last.z)>2?' خارج ±٢':'')+'</div></div>';
+    h+='<div class="card"><b>آخر قياس: '+last.val+' '+k.u+'</b><div>العمر: '+(last.mo<24?Math.round(last.mo*10)/10+' شهر':Math.round(last.mo/12*10)/10+' سنة')+'</div>'+
+     '<div style="color:'+(Math.abs(last.z)>2?'#c0392b':'#1d6b2c')+'">WHO: المئين '+(Math.round(ncdf(last.z)*1000)/10)+'٪ (Z = '+(Math.round(last.z*100)/100)+')'+(Math.abs(last.z)>2?' خارج ±٢':'')+'</div>'+
+     (last.zc!=null?'<div style="color:'+(Math.abs(last.zc)>2?'#c0392b':'#1d6b2c')+'">CDC: المئين '+(Math.round(ncdf(last.zc)*1000)/10)+'٪ (Z = '+(Math.round(last.zc*100)/100)+')'+(Math.abs(last.zc)>2?' خارج ±٢':'')+'</div>':'')+'</div>';
     h+='<div class="card"><b>كل القياسات</b>';
-    pts.slice().reverse().forEach(function(x){h+='<div class="row muted"><span>'+x.date+'</span><span>'+x.val+' '+k.u+'</span><span>'+(Math.round(ncdf(x.z)*1000)/10)+'٪</span></div>'});
+    pts.slice().reverse().forEach(function(x){h+='<div class="row muted"><span>'+x.date+'</span><span>'+x.val+' '+k.u+'</span><span>WHO '+(Math.round(ncdf(x.z)*1000)/10)+'٪</span>'+(x.zc!=null?'<span>CDC '+(Math.round(ncdf(x.zc)*1000)/10)+'٪</span>':'')+'</div>'});
     h+='</div>';
   }
   if(skipped)h+='<div class="muted">'+skipped+' قياس خارج عمر ٠-٥ سنوات لم يُرسم.</div>';
@@ -863,6 +922,11 @@ function drawGrowth(cv,kind,sex,pts){
   for(var y=0;y<=5;y++){var v=lo+(hi-lo)*y/5;c.beginPath();c.moveTo(L,Y(v));c.lineTo(W-Rr,Y(v));c.stroke();c.textAlign='right';c.fillText(Math.round(v*10)/10,L-4,Y(v)+4)}
   c.textAlign='center';for(var m=0;m<=60;m+=12){c.beginPath();c.moveTo(X(m),T);c.lineTo(X(m),H-B);c.stroke();c.fillText(m/12+' س',X(m),H-8)}
   curves.forEach(function(a,i){c.strokeStyle=cols[i];c.lineWidth=i===2?2:1;c.beginPath();a.forEach(function(v,m){m?c.lineTo(X(m),Y(v)):c.moveTo(X(m),Y(v))});c.stroke();c.fillStyle=cols[i];c.textAlign='left';c.fillText(labs[i],W-Rr-14,Y(a[60])-2)});
+  if(CDC[kind+sex]){
+    c.setLineDash([5,4]);c.strokeStyle='#5a6b8c';c.lineWidth=1;
+    [-1.881,0,1.881].forEach(function(z){c.beginPath();for(var m=0;m<=60;m+=1){var s2=lmsC(kind,sex,m);if(!s2)break;var v=zVal(s2[0],s2[1],s2[2],z);m?c.lineTo(X(m),Y(v)):c.moveTo(X(m),Y(v))}c.stroke()});
+    c.setLineDash([]);
+  }
   c.strokeStyle='#1b2b2c';c.lineWidth=2;c.beginPath();pts.forEach(function(x,i){i?c.lineTo(X(x.mo),Y(x.val)):c.moveTo(X(x.mo),Y(x.val))});c.stroke();
   pts.forEach(function(x){c.fillStyle=Math.abs(x.z)>2?'#c0392b':'#1b2b2c';c.beginPath();c.arc(X(x.mo),Y(x.val),4,0,6.3);c.fill()});
 }
@@ -953,9 +1017,10 @@ function saveRem(){
 
 /* HOME */
 function home(){
+  setAcc(null);
   setT('عيادة الأطفال',false);
   var t=today();
-  var ta=db.appts.filter(function(a){return a.date===t}).sort(function(a,b){return a.time<b.time?-1:1});
+  var ta=apptSorted(db.appts.filter(function(a){return a.date===t}));
   var wait=ta.filter(function(a){return a.status==='محجوز'}).length;
   var h='<div class="grid"><div class="card"><div class="stat">'+db.patients.length+'</div><div class="muted" style="text-align:center">مريض</div></div>'+
    '<div class="card"><div class="stat">'+wait+'</div><div class="muted" style="text-align:center">متبقي اليوم</div></div></div>'+
@@ -1042,6 +1107,7 @@ function delPatient(id){
 }
 function patient(id){
   var p=P(id);if(!p){goBack();return}
+  setAcc(p);
   setT(p.name,true);
   var vs=db.visits.filter(function(v){return v.pid===id}).sort(function(a,b){return a.date<b.date?1:-1});
   var as=db.appts.filter(function(a){return a.pid===id&&a.status==='محجوز'}).sort(function(a,b){return a.date<b.date?-1:1});
@@ -1054,7 +1120,7 @@ function patient(id){
    (p.neonatal?'<h3>بيانات الولادة</h3><pre>'+esc(p.neonatal)+'</pre>':'')+
    (p.chronic?'<h3>عمليات / أمراض مزمنة</h3><pre>'+esc(p.chronic)+'</pre>':'')+
    (p.history?'<h3>التاريخ المرضي / ملاحظات</h3><pre>'+esc(p.history)+'</pre>':'')+
-   (p.vacc?'<h3>تطعيمات</h3><pre>'+esc(p.vacc)+'</pre>':'')+
+   vaccBlock(p)+
    '<button class="b s" onclick="go(function(){patientForm(\''+id+'\')})">تعديل البيانات</button></div>'+
    '<button class="b big" onclick="newVisit(\''+id+'\')">+ كشف جديد</button>'+
    '<button class="b big s" onclick="go(function(){apptForm(null,\''+id+'\')})">حجز موعد</button>';
@@ -1136,10 +1202,24 @@ function delVisit(vid){
 }
 
 /* APPOINTMENTS */
+var apptSort='time';
+function ageMo(p){var d=dobOf(p);return d?monthsBetween(d,today()):99999}
+function illOf(a){var v=db.visits.filter(function(x){return x.pid===a.pid&&x.date===a.date&&+x.ill>0})[0];return v?+v.ill:0}
+function apptSorted(l){
+  var a=l.slice();
+  if(apptSort==='age')a.sort(function(x,y){return ageMo(P(x.pid))-ageMo(P(y.pid))});
+  else if(apptSort==='ill')a.sort(function(x,y){return (illOf(y)-illOf(x))||(x.time<y.time?-1:1)});
+  else a.sort(function(x,y){return x.time<y.time?-1:1});
+  return a;
+}
 function appts(d){
   setT('المواعيد',true);
-  var l=db.appts.filter(function(a){return a.date===d}).sort(function(a,b){return a.time<b.time?-1:1});
-  var h='<input type="date" id="ad" value="'+d+'" onchange="appts(this.value)">';
+  var l=apptSorted(db.appts.filter(function(a){return a.date===d}));
+  var h='<input type="date" id="ad" value="'+d+'" onchange="appts(this.value)">'+
+   '<div class="card"><label>ترتيب حسب</label><select id="as" onchange="apptSort=this.value;appts(\''+d+'\')">'+
+   '<option value="time"'+(apptSort==='time'?' selected':'')+'>وقت الموعد (الافتراضي)</option>'+
+   '<option value="age"'+(apptSort==='age'?' selected':'')+'>السن (الأصغر أولا)</option>'+
+   '<option value="ill"'+(apptSort==='ill'?' selected':'')+'>شدة المرض (1 خفيف - 10 شديد)</option></select></div>';
   if(!l.length)h+='<div class="card muted">لا توجد مواعيد في هذا اليوم</div>';
   l.forEach(function(a){h+=apptCard(a)});
   h+='<button class="fab" onclick="go(function(){apptForm(null,null,\''+d+'\')})">+ موعد</button>';
@@ -1194,7 +1274,7 @@ function doImport(){
    if(!confirm('استبدال كل البيانات الحالية بالنسخة؟'))return;
    db=mig(d);save();stack=[home];home();alert('تم الاسترجاع')}catch(e){alert('النص غير صالح')}
 }
-stack=[home];home();
+stack=[home];try{history.replaceState({d:1},'')}catch(e){}home();
 lkShow('');
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
