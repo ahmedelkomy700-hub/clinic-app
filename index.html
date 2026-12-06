@@ -1161,7 +1161,7 @@ function voStop(){
 function voStart(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var r=new SR();r.lang='ar-EG';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
-  VO.rec=r;VO.on=true;VO.final='';VO.base=($('v_n')||{}).value||'';
+  VO.rec=r;VO.on=true;VO.final='';VO.err='';VO.base=($('v_n')||{}).value||'';
   var b=$('vo_b');if(b)b.textContent='⏹ إيقاف التسجيل';
   voStatus('بيسمع... اتكلم عادي');
   r.onresult=function(e){
@@ -1169,14 +1169,14 @@ function voStart(){
     VO.final=t;voSet(t);
   };
   r.onerror=function(e){
-    var m=(e&&e.error)||'';
+    var m=(e&&e.error)||'';VO.err=m;
     if(m==='not-allowed'||m==='service-not-allowed'){VO.on=false;voStatus('المايك مش مسموح. من كروم: الإعدادات ← إعدادات الموقع ← المايك ← سماح.');var b2=$('vo_b');if(b2)b2.textContent='🎤 ابدأ التسجيل'}
     else if(m==='no-speech')voStatus('مسمعتش حاجة، جرب تاني');
     else voStatus('مشكلة في التسجيل: '+m);
   };
   r.onend=function(){
     if(VO.on){try{r.start();return}catch(e){}}
-    voStatus(VO.final?'الكلام اتحول لنص واتحفظ في الملاحظات ✓':'اتوقف التسجيل');
+    if(!VO.err)voStatus(VO.final?'الكلام اتحول لنص واتحفظ في الملاحظات ✓':'اتوقف التسجيل');
     var b3=$('vo_b');if(b3)b3.textContent='🎤 ابدأ التسجيل';
   };
   try{r.start()}catch(e){VO.on=false;voStatus('مش قادر يبدأ: '+e.message)}
