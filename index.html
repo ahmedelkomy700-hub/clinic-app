@@ -851,6 +851,34 @@ function vaccBlock(p){
   return h;
 }
 function setVg(pid,vid,date){var p=P(pid),g=vgOf(p);if(date)g[vid]=date;else delete g[vid];save();vaccPatient(pid)}
+/* ملف الطفل: سطر مختصر فقط، والجداول في شاشة التطعيمات */
+function vaccNext(p){
+  var dob=dobOf(p);if(!dob)return null;
+  var t=today(),g=p.vg||{},best=null;
+  db.vsched.slice().sort(function(a,b){return a.m-b.m}).forEach(function(v){
+    if(g[v.id])return;
+    var d=addMonths(dob,+v.m);
+    if(!best||d<best.d)best={v:v,d:d,late:d<t};
+  });
+  return best;
+}
+function vaccSummary(p){
+  var total=db.vsched.length,done=0,optDone=0;
+  var g=p.vg||{},gopt=p.vgo||{};
+  db.vsched.forEach(function(v){if(g[v.id])done++});
+  db.vopt.forEach(function(v){if(gopt[v.id])optDone++});
+  var line;
+  if(!dobOf(p))line='أضف تاريخ الميلاد أو العمر لحساب المواعيد';
+  else{
+    var nx=vaccNext(p);
+    if(nx&&nx.late)line='متأخر: '+esc(nx.v.name)+' — <span style="white-space:nowrap">'+nx.d+'</span>';
+    else if(nx)line='القادم: '+esc(nx.v.name)+' — <span style="white-space:nowrap">'+nx.d+'</span>';
+    else line='كل تطعيمات الوزارة مسجلة';
+  }
+  return '<div class="card"><div class="row"><b>التطعيمات</b><span class="tag">'+done+' من '+total+' جرعة</span></div>'+
+   '<div class="muted" style="font-size:13px;margin-top:4px">'+line+(optDone?' · إضافية مسجلة: '+optDone:'')+'</div>'+
+   '<button class="b s" style="margin-top:8px" onclick="go(function(){vaccPatient(\''+p.id+'\')})">فتح شاشة التطعيمات</button></div>';
+}
 /* كل جرعة وصل سنها من تاريخ ميلاد الطفل تتسجل بتاريخ موعدها، بضغطة واحدة، وقابلة للتراجع */
 function vaccDueAll(pid){
   var p=P(pid);if(!p)return;
@@ -1039,7 +1067,7 @@ function delDrug(id){if(!confirm('حذف الدواء؟'))return;db.drugs=db.dru
 /* ---- patient extras / reminders ---- */
 function patientExtras(id){
   var b=balanceOf(id);
-  return '<div class="grid"><button class="b s" onclick="go(function(){vaccPatient(\''+id+'\')})">💉 التطعيمات</button><button class="b s" onclick="go(function(){growth(\''+id+'\')})">📈 النمو</button></div>'+
+  return '<button class="b big s" onclick="go(function(){growth(\''+id+'\')})">📈 منحنيات النمو</button>'+
    '<button class="b big s" style="margin-top:8px" onclick="doseW=\'\';go(function(){doses(\''+id+'\')})">💊 حاسبة الجرعات</button>'+
    (b>0?'<div class="card" style="color:#c0392b"><b>مستحق على الطفل: '+money(b)+' جنيه</b></div>':'');
 }
@@ -1157,14 +1185,14 @@ function patient(id){
    (p.neonatal?'<h3>بيانات الولادة</h3><pre>'+esc(p.neonatal)+'</pre>':'')+
    (p.chronic?'<h3>عمليات / أمراض مزمنة</h3><pre>'+esc(p.chronic)+'</pre>':'')+
    (p.history?'<h3>التاريخ المرضي / ملاحظات</h3><pre>'+esc(p.history)+'</pre>':'')+
-   vaccBlock(p)+
+   vaccSummary(p)+
    '<button class="b s" onclick="go(function(){patientForm(\''+id+'\')})">تعديل البيانات</button></div>'+
    '<button class="b big" onclick="newVisit(\''+id+'\')">+ كشف جديد</button>'+
    '<button class="b big s" onclick="go(function(){apptForm(null,\''+id+'\')})">حجز موعد</button>';
   h+=patientExtras(id);
   if(as.length){h+='<h3>مواعيد قادمة</h3>';as.forEach(function(a){h+=apptCard(a)})}
   h+='<h3>الزيارات ('+vs.length+')</h3>';
-  vs.forEach(function(v){h+='<div class="card" onclick="go(function(){visitView(\''+v.id+'\')})"><div class="row"><b>'+fdate(v.date)+'</b><span class="muted">'+(v.weight?esc(v.weight)+' كجم':'')+'</span></div><div>'+esc((v.photos&&v.photos.length?'📷 ':'')+(v.diagnosis||v.complaint)||(v.syms||[]).join('، '))+'</div></div>'});
+  vs.forEach(function(v){h+='<div class="card" onclick="go(function(){visitView(\''+v.id+'\')})"><div class="row"><b>'+fdate(v.date)+'</b><span class="muted">'+(v.weight?esc(v.weight)+' كجم':'')+'</span></div><div>'+esc((v.photos&&v.photos.length?'📷 ':'')+(v.diagnosis||v.complaint||(v.syms||[]).join('، ')||''))+'</div></div>'});
   if(!vs.length)h+='<div class="card muted">لا توجد زيارات مسجلة</div>';
   R(h);
 }
