@@ -1094,7 +1094,7 @@ function home(){
    '<button class="b big" onclick="go(patients)">ملفات الأطفال</button>'+
    '<button class="b big" onclick="go(function(){apptForm()})">حجز موعد جديد</button>'+
    '<button class="b big s" onclick="go(function(){appts(today())})">كل المواعيد</button>'+
-   '<div class="grid"><button class="b s" onclick="go(vaccHome)">💉 التطعيمات'+vaccLateCount()+'</button><button class="b s" onclick="go(function(){fees()})">💰 الحسابات</button></div><button class="b big s" style="margin-top:8px" onclick="doseW=\'\';go(function(){doses()})">💊 حاسبة الجرعات</button>'+(isSecUI()?'':'<button class="b big s" onclick="go(report)">📊 تقرير الشهر</button>')+
+   '<div class="grid"><button class="b s" onclick="go(vaccHome)">💉 التطعيمات'+vaccLateCount()+'</button><button class="b s" onclick="go(function(){fees()})">💰 الحسابات</button></div><button class="b big s" style="margin-top:8px" onclick="doseW=\'\';go(function(){doses()})">💊 حاسبة الجرعات</button>'+(isSecUI()?'':'<button class="b big s" onclick="go(report)">📊 تقرير الشهر</button><button class="b big s" onclick="drugOpen(false)">💊 الأدوية والجرعات</button>')+
    '<h3>مواعيد اليوم - '+fdate(t)+'</h3>';
   if(!ta.length)h+='<div class="card muted">لا توجد مواعيد اليوم</div>';
   ta.forEach(function(a){h+=apptCard(a)});
@@ -1204,6 +1204,90 @@ function voStartAudio(){
   })['catch'](function(){voStatus('مش قادر أفتح المايك. اتأكد من إذن المايك للموقع.')});
 }
 function voAudioBox(){var e=$('vo_au');if(!e)return;var u=curAudio||VO.playOnly;e.innerHTML=u?'<audio controls src="'+u+'" style="width:100%;margin-bottom:8px"></audio>':''}
+
+
+/* ---- مرجع جرعات الأطفال: الأرقام من WHO Pocket Book 2nd ed (2013) Annex 2
+   وWHO Model Formulary for Children 2010. مفيش رقم من غير مصدر. ---- */
+var DRUGS=[
+{id:'para',ar:'باراسيتامول',en:'Paracetamol',ind:'حرارة وألم بسيط إلى متوسط',dose:15,freq:'كل ٤–٦ ساعات، بحد أقصى ٤ جرعات في اليوم',route:'فموي أو شرجي',maxSingle:1000,maxDaily:4000,conc:{mg:25,ml:1,label:'٢٥ مجم/مل'},note:'تحت ٣ شهور: بتوصية الطبيب فقط. جدول البوكيت بوك: ١٠–١٥ مجم/كجم حتى ٦ مرات يوميًا.',src:'WHO Pocket Book 2nd ed, Annex 2 ص 366 · WHO Model Formulary for Children 2010 ص 97'},
+{id:'ibu',ar:'إيبوبروفين',en:'Ibuprofen',ind:'حرارة وألم',dose:10,freq:'كل ٦–٨ ساعات',route:'فموي',maxDailyKg:40,note:'أقصى مجموع يومي ٤٠ مجم/كجم. يُعطى مع الأكل.',src:'WHO Pocket Book 2nd ed, Annex 2 ص 364'},
+{id:'amox',ar:'أموكسيسيلين',en:'Amoxicillin',ind:'عدوى بكتيرية عامة — الالتهاب الرئوي ٤٠ مجم/كجم مرتين يوميًا',dose:25,freq:'مرتين يوميًا',route:'فموي',conc:{mg:250,ml:5,label:'شراب ٢٥٠ مجم/٥ مل'},note:'الالتهاب الرئوي: ٤٠ مجم/كجم مرتين يوميًا.',src:'WHO Pocket Book 2nd ed, Annex 2 ص 356'},
+{id:'amoxclav',ar:'أموكسيسيلين + حمض كلافولانيك',en:'Amoxicillin + Clavulanic acid',fixed:'تحت سنة: ٢٠ مجم/كجم/يوم مقسمة على ٣ جرعات · ١–٦ سنين: ١٢٥ مجم كل ٨ ساعات · ٦–١٢ سنة: ٢٥٠ مجم كل ٨ ساعات · الجرعة تتضاعف في العدوى الشديدة',ind:'عدوى بكتيريا منتجة للبيتالاكتاميز (جهاز تنفسي، أذن، مسالك، جلد)',route:'فموي',note:'الجرعة محسوبة على الأموكسيسيلين. لا تتجاوز ١٤ يوم علاج عادة.',src:'WHO Model Formulary for Children 2010 ص 81'},
+{id:'azi',ar:'أزيثرومايسين',en:'Azithromycin',ind:'التراخوما (هذا هو الاستطباب الوحيد المذكور في المصدر بجرعة)',dose:20,freq:'جرعة واحدة',route:'فموي',maxSingle:1000,note:'المصدر بيذكر جرعة التراخوما فقط، ومفيش جرعة تنفسية في جداول المصدرين — راجع قبل الاستخدام في عدوى الجهاز التنفسي.',src:'WHO Model Formulary for Children 2010 ص 98'},
+{id:'cef',ar:'سيفترياكسون',en:'Ceftriaxone',ind:'عدوى بكتيرية شديدة',dose:80,freq:'مرة واحدة يوميًا (٨٠ مجم/كجم/يوم)',route:'وريدي أو عضلي',maxSingle:4000,note:'الالتهاب السحائي: ٥٠ مجم/كجم كل ١٢ ساعة، أو ١٠٠ مجم/كجم (أقصى جرعة مفردة ٤ جم).',src:'WHO Pocket Book 2nd ed, Annex 2 ص 358'},
+{id:'cotri',ar:'كوتريموكسازول',en:'Co-trimoxazole',ind:'عدوى بكتيرية',dose:4,freq:'مرتين يوميًا',route:'فموي',note:'الجرعة ٤ مجم/كجم تريميثوبريم + ٢٠ مجم/كجم سلفاميثوكسازول (السلفا = ٥ أضعاف الرقم المحسوب).',src:'WHO Pocket Book 2nd ed, Annex 2 ص 360'},
+{id:'ors',ar:'محلول الجفاف (ORS)',en:'Oral rehydration salts',fixed:'بدون جفاف (خطة أ): تحت سنتين ٥٠–١٠٠ مل بعد كل إسهال · ٢–١٠ سنين ١٠٠–٢٠٠ مل · أكبر من ١٠ سنين حسب طلبه. جفاف متوسط (خطة ب): حوالي ٧٥ مل/كجم على ٤ ساعات',ind:'الجفاف من الإسهال الحاد',route:'فموي',note:'التركيب: جلوكوز ٧٥ ممول/ل، صوديوم ٧٥، بوتاسيوم ٢٠، سيترات ١٠ (٢٤٥ mOsm/ل).',src:'WHO Model Formulary for Children 2010 §17.5.1 ص 369–370'},
+{id:'zinc',ar:'زنك',en:'Zinc sulfate',fixed:'تحت ٦ شهور: ١٠ مجم (زنك عنصري) يوميًا · فوق ٦ شهور: ٢٠ مجم يوميًا · لمدة ١٠–١٤ يوم',ind:'مع محلول الجفاف في الإسهال الحاد',route:'فموي',note:'يبدأ مع ORS أول ما الطفل يقدر ياكل.',src:'WHO Model Formulary for Children 2010 §17.5.2 ص 371'},
+{id:'salb',ar:'سالبوتامول بالاستنشاق',en:'Salbutamol (nebulized)',fixed:'نيبيولايزر: ٢٫٥ مجم للجرعة · بخاخ مع سبيسر: بختان (١٠٠ ميكروجرام للبخة)',ind:'أزمة الربو وصفير الصدر',route:'استنشاق',note:'البختان = ٢٠٠ ميكروجرام إجمالًا.',src:'WHO Pocket Book 2nd ed, Annex 2 ص 369'},
+{id:'pred',ar:'بريدنيزولون',en:'Prednisolone',ind:'أزمة الربو والالتهابات الحادة',dose:1,freq:'مرتين يوميًا لمدة ٣ أيام',route:'فموي',note:'١ مجم بريدنيزولون = ٥ مجم هيدروكورتيزون = ٠٫١٥ مجم ديكساميثازون.',src:'WHO Pocket Book 2nd ed, Annex 2 ص 368'},
+{id:'chlor',ar:'كلورفينامين',en:'Chlorphenamine',ind:'الحساسية',dose:0.25,freq:'حتى ٤ جرعات في ٢٤ ساعة',route:'عضلي أو وريدي أو تحت الجلد',note:'فموي: ٢–٣ مرات يوميًا، قرص ٤ مجم (نصف قرص للأوزان ١٥–٢٠ كجم).',src:'WHO Pocket Book 2nd ed, Annex 2 ص 359'},
+{id:'meb',ar:'ميبندازول',en:'Mebendazole',fixed:'١٠٠ مجم مرتين يوميًا لمدة ٣ أيام · أو ٥٠٠ مجم جرعة واحدة',ind:'الديدان المعوية',route:'فموي',note:'غير موصى به تحت ٥ شهور.',src:'WHO Pocket Book 2nd ed, Annex 2 ص 365'},
+{id:'metro',ar:'ميترونيدازول',en:'Metronidazole',ind:'عدوى الأميبا والجيارديا واللاهوائيات',dose:7.5,freq:'٣ مرات يوميًا لمدة ٧ أيام',route:'فموي',note:'الجيارديا والأميبا: ١٠ مجم/كجم.',src:'WHO Pocket Book 2nd ed, Annex 2 ص 366'},
+{id:'alb',ar:'ألبندازول',en:'Albendazole',fixed:'١٢ شهر–سنتين: ٢٠٠ مجم جرعة واحدة · أكبر من سنتين: ٤٠٠ مجم جرعة واحدة قبل الأكل (تتكرر بعد ٣ أسابيع) · تحت ١٢ شهر: مش موصى به في المصدر',ind:'الديدان (أسكاريس، أكسير، هوك وورم)',route:'فموي',note:'جرعات تانية (هيداتيد، نيروسيستيسركوزس) بجرعات مختلفة تمامًا — راجع المصدر.',src:'WHO Model Formulary for Children 2010 ص 64'},
+{id:'ondan',ar:'أوندانسيترون',en:'Ondansetron',ind:'القئ بعد العمليات أو العلاج الكيميائي',dose:0.1,freq:'جرعة واحدة',route:'فموي أو وريدي بطيء',maxSingle:4,note:'فوق شهر واحد فقط. جرعة العلاج الكيميائي: ٥ مجم/م² (أقصى ٨ مجم).',src:'WHO Model Formulary for Children 2010 ص 368'}
+];
+function drugMg(d,w){var m=d.dose*w;if(d.maxSingle&&m>d.maxSingle)m=d.maxSingle;return Math.round(m*10)/10}
+function drugDailyMax(d,w){if(d.maxDaily)return d.maxDaily;if(d.maxDailyKg)return Math.round(d.maxDailyKg*w);return 0}
+function drugLine(d,w){
+  var t=d.ar;
+  if(d.fixed)return t+': '+d.fixed;
+  var mg=drugMg(d,w);
+  var line=t+' '+d.dose+' مجم/كجم = '+mg+' مجم، '+d.freq;
+  if(d.conc){var ml=Math.round(mg/d.conc.mg*d.conc.ml*10)/10;line+=' (≈ '+ml+' مل '+d.conc.label+')'}
+  var dm=drugDailyMax(d,w);if(dm)line+=' — أقصى جرعة يومية '+dm+' مجم';
+  return line;
+}
+function drugCard(d,w){
+  var body;
+  if(d.fixed)body='<div style="font-weight:bold;margin-top:4px">'+esc(d.fixed)+'</div>';
+  else{
+    var mg=drugMg(d,w);
+    body='<div style="margin-top:4px"><b style="font-size:20px;color:var(--accD)">'+mg+' مجم</b> للجرعة'+
+     (d.conc?' <span class="muted">(≈ '+Math.round(mg/d.conc.mg*d.conc.ml*10)/10+' مل '+esc(d.conc.label)+')</span>':'')+'</div>'+
+     '<div class="muted" style="font-size:13px">'+d.dose+' مجم/كجم'+((d.maxSingle)?' · أقصى جرعة مفردة '+d.maxSingle+' مجم':'')+
+     ((drugDailyMax(d,w))?' · أقصى يومي '+drugDailyMax(d,w)+' مجم':'')+'</div>';
+  }
+  return '<div class="card"><div class="row"><b>'+esc(d.ar)+'</b><span class="tag">'+esc(d.en)+'</span></div>'+
+   '<div class="muted" style="font-size:13px">'+esc(d.ind)+'</div>'+body+
+   '<div style="font-size:14px;margin-top:4px">'+esc(d.freq||'')+(d.route?' · '+esc(d.route):'')+'</div>'+
+   (d.note?'<div class="muted" style="font-size:12px;margin-top:4px">'+esc(d.note)+'</div>':'')+
+   '<div class="muted" style="font-size:11px;margin-top:6px">المصدر: '+esc(d.src)+'</div>'+
+   (w>0?'<button class="b s" style="margin-top:8px" onclick="drugAdd(\''+d.id+'\')">➕ إضافة سطر العلاج</button>':'')+'</div>';
+}
+var drugQ='',drugW=0,drugTarget=false;
+function drugOpen(target){
+  drugTarget=!!target;
+  var vw=(document.getElementById('v_w')||{}).value;
+  drugW=(vw&&+vw>0)?+vw:(drugW||0);
+  var ov=document.getElementById('dov');
+  if(!ov){ov=document.createElement('div');ov.id='dov';ov.style.cssText='position:fixed;inset:0;background:#f4f8fc;z-index:95;overflow:auto;padding:12px';document.body.appendChild(ov)}
+  ov.style.display='block';drugRender();
+}
+function drugClose(){var ov=document.getElementById('dov');if(ov)ov.style.display='none'}
+function drugRender(){
+  var ov=document.getElementById('dov');if(!ov)return;
+  var q=drugQ.trim().toLowerCase();
+  var list=DRUGS.filter(function(d){return !q||d.ar.indexOf(drugQ.trim())>-1||d.en.toLowerCase().indexOf(q)>-1});
+  var h='<div class="row"><b style="font-size:18px">💊 الأدوية والجرعات</b><button class="b s" onclick="drugClose()">إغلاق</button></div>'+
+   '<div class="card" style="border:1px solid #c0392b;background:#fdf0ee"><b style="color:#c0392b">مرجع فقط</b><div style="font-size:13px">الأرقام من منظمة الصحة العالمية، والدكتور هو اللي بيأكد الجرعة لكل طفل قبل الكتابة. راجع الوزن والتشخيص والحالة.</div></div>'+
+   '<input id="dq" placeholder="ابحث باسم الدواء (عربي أو إنجليزي)" value="'+esc(drugQ)+'" oninput="drugQ=this.value;drugRender()">'+
+   '<div class="card"><label>وزن الطفل (كجم) لحساب الجرعة</label><input type="number" step="0.1" id="dw" value="'+(drugW||'')+'" oninput="drugW=+this.value||0;drugRender()">'+
+   (drugTarget?'':'<div class="muted" style="font-size:12px;margin-top:4px">لو فتحت الشاشة من كشف، الزر بيضيف السطر للروشتة على طول.</div>')+'</div>';
+  if(!list.length)h+='<div class="card muted">مفيش دواء بالاسم ده في القائمة</div>';
+  list.forEach(function(d){h+=drugCard(d,drugW)});
+  h+='<div class="muted" style="font-size:11px;margin:10px 0 30px">كل الأرقام مأخوذة من: WHO Pocket Book of Hospital Care for Children, 2nd edition (2013), Annex 2 — وWHO Model Formulary for Children 2010. الأدوية اللي مش موجودة في المصدرين مش مذكورة هنا.</div>';
+  ov.innerHTML=h;
+}
+function drugAdd(id){
+  var d=DRUGS.filter(function(x){return x.id===id})[0];if(!d)return;
+  var w=drugW;
+  if(!(w>0)){alert('اكتب وزن الطفل الأول');return}
+  var el=document.getElementById('v_rx');
+  if(!el){alert('افتح شاشة الكشف الأول، وبعدها أضف السطر للروشتة');return}
+  var line=drugLine(d,w);
+  el.value=(el.value?el.value+'\n':'')+line;
+  var st=document.getElementById('vo_st');if(st)st.textContent='اتضاف للروشتة: '+d.ar;
+}
 
 /* ---- تقرير الشهر (للدكتور بس) ---- */
 var repMonth='';
@@ -1353,7 +1437,7 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<label>العلاج / الروشتة (Treatment)</label><textarea id="v_rx" style="min-height:140px">'+esc(v.rx)+'</textarea>'+
    '<label>التحاليل والأشعة (Labs)</label><textarea id="v_labs">'+esc(v.labs)+'</textarea>'+
    '<label>صور (روشتة مكتوبة بخط اليد، تحاليل، أشعة...)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" style="flex:1" onclick="Android.camera()">📷 تصوير</button><button class="b s" style="flex:1" onclick="Android.gallery()">🖼 من المعرض</button></div><div id="phbox" style="margin-bottom:10px"></div>'+
-   '<label>ملاحظات وخطة (Notes, plan)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" id="vo_b" style="flex:1" onclick="voToggle()">🎤 ابدأ التسجيل</button><button class="b s" style="flex:1" onclick="$(\'v_n\').value=\'\';VO.playOnly=null;curAudio=null;voAudioBox();voStatus(\'\')">مسح</button></div><div id="vo_st" class="muted" style="margin-bottom:6px"></div><div id="vo_au"></div><textarea id="v_n">'+esc(v.notes)+'</textarea>'+
+   '<label>ملاحظات وخطة (Notes, plan)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" id="vo_b" style="flex:1" onclick="voToggle()">🎤 ابدأ التسجيل</button><button class="b s" style="flex:1" onclick="$(\'v_n\').value=\'\';VO.playOnly=null;curAudio=null;voAudioBox();voStatus(\'\')">مسح</button></div><button class="b s" style="width:100%;margin-bottom:6px" onclick="drugOpen(true)">💊 مرجع الجرعات (يضيف للروشتة)</button><div id="vo_st" class="muted" style="margin-bottom:6px"></div><div id="vo_au"></div><textarea id="v_n">'+esc(v.notes)+'</textarea>'+
    '<label>موعد المتابعة (اختياري)</label><input type="date" id="v_nx" value="'+esc(v.next)+'">'+
    '<button class="b big" onclick="saveVisit(\''+pid+'\',\''+(vid||'')+'\',\''+(aid||'')+'\')">حفظ</button></div>');
   phBox();
